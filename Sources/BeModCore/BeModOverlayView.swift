@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import UIKit
 
 /// A transparent, pass-through UIKit host for BeMod's floating in-game controls.
@@ -110,3 +111,5 @@ public final class BeModOverlayView: UIView {
         onAction?(action)
     }
 }
+
+#endif
