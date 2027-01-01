@@ -102,3 +102,15 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - Python `importlib.util.find_spec('lief')` returned `False`; `lief` is not installed.
 - No package was installed and the IPA was not modified.
 - Next: parse Mach-O 64-bit headers/load commands using Python standard library directly from the IPA ZIP.
+
+
+## 2027-01-01 — Main executable Mach-O header check
+
+- User ran a one-line Python command in a-Shell against the IPA's main executable.
+- Observed CPU type `0x100000c` (ARM64), file type `2` (MH_EXECUTE), and 52 load commands.
+- Python `shutil.which` returned `None` for `otool`, `llvm-objdump`, and `file`.
+- Main executable size: 312,005,344 bytes.
+- This did not yet parse individual load commands or framework architectures.
+- IPA remains untouched; no extraction, modification, signing, repackaging, installation, or launch.
+- Exact command/output and caveats recorded in PROJECT_MEMORY.md.
+- Next: parse load commands with Python standard library.
