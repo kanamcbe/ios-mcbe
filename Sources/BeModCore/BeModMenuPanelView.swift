@@ -9,6 +9,7 @@ final class BeModMenuPanelView: UIView {
     private var settings: BeModSettings
     private let titleLabel = UILabel()
     private let contentStack = UIStackView()
+    private let scrollView = UIScrollView()
     private let closeButton = UIButton(type: .system)
     private var onClose: (() -> Void)?
     private var onSettingsChanged: ((BeModSettings) -> Void)?
@@ -90,10 +91,13 @@ final class BeModMenuPanelView: UIView {
         contentStack.alignment = .fill
         contentStack.distribution = .fill
         contentStack.spacing = 14
+        scrollView.alwaysBounceVertical = false
+        scrollView.showsVerticalScrollIndicator = true
+        scrollView.addSubview(contentStack)
 
         addSubview(titleLabel)
         addSubview(closeButton)
-        addSubview(contentStack)
+        addSubview(scrollView)
         closeButton.accessibilityLabel = "Close BeMod menu"
     }
 
@@ -104,9 +108,19 @@ final class BeModMenuPanelView: UIView {
         let closeSize = closeButtonSize
         closeButton.frame = CGRect(x: bounds.width - inset - closeSize.width, y: 14,
                                    width: closeSize.width, height: closeSize.height)
-        contentStack.frame = CGRect(x: inset, y: 58,
-                                    width: max(0, bounds.width - inset * 2),
-                                    height: max(0, bounds.height - 74))
+        let scrollFrame = CGRect(x: inset, y: 58,
+                                 width: max(0, bounds.width - inset * 2),
+                                 height: max(0, bounds.height - 74))
+        scrollView.frame = scrollFrame
+        let contentWidth = scrollFrame.width
+        let fittingSize = contentStack.systemLayoutSizeFitting(
+            CGSize(width: contentWidth, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let contentHeight = max(scrollFrame.height, fittingSize.height)
+        contentStack.frame = CGRect(x: 0, y: 0, width: contentWidth, height: contentHeight)
+        scrollView.contentSize = CGSize(width: contentWidth, height: contentHeight)
     }
 
     private var closeButtonSize: CGSize { CGSize(width: 54, height: 30) }
