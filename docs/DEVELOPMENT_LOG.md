@@ -126,3 +126,14 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - No IPA modification, signing, repackaging, install, or launch occurred.
 - Full output is retained in PROJECT_MEMORY.md.
 - Next: inspect each embedded framework's Mach-O header and load commands.
+
+## 2027-01-01 — Embedded framework Mach-O inspection
+
+- User ran a read-only Python Mach-O parser against the five embedded framework binaries.
+- All five are ARM64 (`0x100000c`) and MH_DYLIB (file type 6).
+- Captured each framework's load-command count, dependencies, rpaths, and code-signature data range.
+- Important dependency edges: Xal loads HttpClient; xsapi-c loads Xal and HttpClient; MinecraftSwift weak-links the app's `libswift_Concurrency.dylib`.
+- Signature command ranges exist, but no cryptographic signature validation was performed.
+- Full per-framework details are in PROJECT_MEMORY.md.
+- No IPA changes, signing, packaging, install, or launch.
+- Next: inspect app metadata/resources and available extension/plugin integration points read-only; do not patch the executable without a viable hook.
