@@ -202,3 +202,24 @@ Exact observed output:
 - IPA remains untouched; no extraction, modification, signing, repackaging, install, or launch was performed.
 
 Next: parse the main executable's 52 Mach-O load commands from the ZIP with a compact one-line Python command, then repeat for embedded frameworks if needed.
+
+## Main executable load-command inspection — 2027-01-01
+
+User successfully ran the Python Mach-O load-command parser in a-Shell against `Payload/minecraftpe.app/minecraftpe` inside the untouched IPA.
+
+Observed:
+- `LC_BUILD_VERSION`: tuple `(2, 917504, 1704192, 1)`. Platform value 2 is iOS; min OS `0x000e0000` = iOS 14.0; SDK `0x001a0000` = iOS 26.0; tool count 1.
+- Strong dylib load commands (`LC_LOAD_DYLIB`, command `0xc`) include:
+  - `@rpath/PlayFabMultiplayerFramework_iOS.framework/PlayFabMultiplayerFramework_iOS`
+  - `@rpath/HttpClient.framework/HttpClient`
+  - `@rpath/xsapi-c.framework/xsapi-c`
+  - `@rpath/Xal.framework/Xal`
+  - `@rpath/MinecraftSwift.framework/MinecraftSwift`
+  - system frameworks/libraries: AudioToolbox, AVFoundation, CoreFoundation, CoreServices, OpenGLES, Photos, Security, StoreKit, CoreHaptics, Metal, Foundation, MetalKit, WebKit, CoreGraphics, CoreTelephony, SystemConfiguration, QuartzCore, UIKit, CoreText, ImageIO, GameController (weak load), UserNotifications (weak load), AppTrackingTransparency (weak load), plus libobjc.A.dylib, libz.1.dylib, libsqlite3.dylib, libc++.1.dylib, libSystem.B.dylib.
+- `LC_RPATH`: `@executable_path/Frameworks`.
+- `LC_CODE_SIGNATURE`: data offset 309,586,368; size 2,418,976 bytes.
+- This confirms the main executable explicitly links the five observed embedded frameworks via @rpath. It does not yet prove signatures are valid, inspect framework imports, or reveal an available public plugin interface.
+- The parser printed load command names using a compact command; weak dylib loads were printed under the same "DYLIB" label, but command hex `0x80000018` indicates weak load.
+- No IPA modifications, signing, repackaging, SideStore installation, or launch occurred.
+
+Next: inspect each framework executable's CPU type, load commands, dependent dylibs, rpaths, and code-signature range. Then inspect the main app's Objective-C class/selector and exported symbol strings only if useful, without patching the executable.
