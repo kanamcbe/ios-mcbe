@@ -468,3 +468,13 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Interpretation: the binary contains Objective-C selectors for UIKit-style touch lifecycle and rendering/view management. The selector list alone does not identify the owning class, implementation address, runtime call frequency, or whether these methods are part of the Minecraft gameplay view versus another embedded UI component.
 - Evidence level: static Mach-O Objective-C section inspection only. No binary patching, Apple build, signing, install, launch, or in-game callback verification.
 - Next: map relevant selectors to their owning Objective-C classes and implementation addresses by parsing class-list/class-ro method metadata; prioritize the Minecraft view-controller classes and `EAGLView`, and distinguish app-owned methods from SDK/library methods.
+
+
+## 2027-01-01 — Objective-C method list decoding: EAGLView and input handlers
+
+- Continued read-only inspection of the Minecraft 1.26.71 main executable. Correctly decoded relative Objective-C method-list entries, including the indirect selector pointer, and recovered all 10 EAGLView method names: initWithCoder:, dealloc, setContext:, createFramebuffer, deleteFramebuffer, setFramebuffer, presentFramebuffer, layoutSubviews, isMultipleTouchEnabled, and context.
+- Recovered all 12 GameControllerHandler_apple method names: controller connect/disconnect/setup, button/stick/trigger processing, button-change handling, handler setup, and state accessors.
+- Recovered all 7 KeyboardAndMouseHandler_apple method names: initialization/deallocation, text-input begin/end, keyboard/mouse connect, and mouse disconnect.
+- These class method names establish concrete candidates for the rendering-view and external input-device paths. They do not establish the UIKit gameplay touch path, method implementation semantics, a safe hook point, or an available native mod API.
+- All work was read-only against the user's local IPA. No IPA mutation, build, signing, installation, launch, or in-game test occurred.
+- Efficiency improvement: stop running one-class-at-a-time selector scripts. Next use one consolidated parser to enumerate the remaining relevant classes and their method names, then extract type encodings and IMP addresses only for a shortlist of touch/view lifecycle methods. Avoid repeating broad string scans and avoid analyzing unrelated classes.
