@@ -175,3 +175,15 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - Current server module docs list stable 2.11.0 as available by Minecraft 1.26.60; 1.26.71 is newer, but actual iOS pack load remains untested.
 - No code, pack, IPA modification, signing, installation, or in-game test yet.
 - Next: inspect exact event payload/custom-item requirements, implement minimal behavior pack, validate syntax, then ask user to import and test one step at a time.
+
+
+## 2027-01-01 — Product definition corrected: native Bedrock MOD framework
+
+- User clarified that BeMod must be a genuine Bedrock iOS MOD framework, not a resource-pack/behavior-pack manager.
+- Explicit target examples: a Bedrock-native Simple Voice Chat-like MOD and performance/optimization MODs, plus other game-function MODs. The voice feature is to be implemented for Bedrock; simply loading the Java Simple Voice Chat JAR is not the goal or a sufficient solution.
+- Java Edition JAR compatibility remains a separate desired runtime. Keep Bedrock-native MODs, Java compatibility, and Bedrock add-on/pack support as distinct categories.
+- ModMenu must manage actual runtime MODs, including configuration and enable/disable where lifecycle permits.
+- Pack/Script API prototypes may be used for narrow experiments only; they do not satisfy the target framework by themselves.
+- Revisit architecture around a real Minecraft↔BeMod native integration point, bridge/API, MOD ABI/runtime, lifecycle, permissions, and manager. Research iOS signing/loading constraints before implementation claims.
+- No code, IPA patch, signing, installation, or in-game verification was performed in this milestone.
+- Next: feasibility assessment for a native Bedrock integration point and smallest native MOD proof of concept; separately scope voice-chat networking/audio and optimization hooks.
