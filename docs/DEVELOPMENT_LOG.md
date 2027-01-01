@@ -268,3 +268,17 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - The asset digest and size are release metadata, not a substitute for independently hashing and parsing the downloaded bytes.
 - Next: obtain the exact release asset on the user's a-Shell device (or another environment with a working binary download path), verify SHA-256 against the release digest, then perform read-only Mach-O inspection: file type/architecture, platform/minimum OS, LC_LOAD_DYLIB dependencies, LC_ID_DYLIB install name, rpaths, and code-signature presence. Do not inject it into the user's IPA yet.
 - No BeMod code/build, IPA modification, re-signing, installation, launch, or device test occurred.
+
+
+## 2027-01-01 — HynisLoader 1.4.3 standalone dylib inspected on user's a-Shell
+
+- User downloaded the official release asset to `~/Documents/libhynisloader.dylib` using Python 3.13.1 because `curl` is unavailable in the user's a-Shell environment.
+- Observed file size: 89,952 bytes. User-computed SHA-256: `93cd62db3f9afacbafd276879f8605645ec02eccd64bc237062ae283472f2c73`, exactly matching the published release digest.
+- Read-only Python Mach-O header inspection: magic `0xfeedfacf` (64-bit Mach-O), CPU type `16777228` (ARM64), subtype 0, file type 6 (MH_DYLIB), 28 load commands.
+- Parsed load commands: install name `@rpath/libhynisloader.dylib`; iOS build-version command indicates platform iOS, minimum OS 14.0, SDK 16.5; dependencies include libobjc, Foundation, CoreFoundation, UIKit, libSystem, CoreGraphics, QuartzCore, Security, and libz.1.
+- RPATHs observed: `/var/jb/Library/Frameworks`, `/var/jb/usr/lib`, `@loader_path/.jbroot/Library/Frameworks`, and `@loader_path/.jbroot/usr/lib`. These paths are jailbreak/rootless-oriented clues and raise a compatibility question for stock/non-jailbroken execution; they do not alone prove the dylib cannot run in a jailed/sideloaded configuration. Resolve actual load behavior and the release build's intended route before relying on it.
+- LC_CODE_SIGNATURE command is present with data offset 88,864 and size 1,088. This proves only that a signature blob is referenced; it does not validate the signature or establish acceptance after IPA re-signing.
+- The user's first attempted multi-line parser failed due to shell quoting/indentation. A corrected one-line Python exec parser succeeded. The first subsequent diagnostic command printed only the first load command because its loop expression was incorrectly constructed; do not treat that output as a complete scan.
+- BeMod decision: HynisLoader remains a narrow renderer-file hook precedent, not BeMod's loader or runtime. Study the injection/bridging concept, but design and verify BeMod's own minimal Minecraft-side shim and game bridge. Keep the target unchanged: a genuine native Bedrock iOS MOD framework with a real ModMenu; Java SVC compatibility remains a separate later track.
+- No source code was copied. No build was run. No Minecraft IPA was modified, injected, re-signed, installed, or launched. No iPhone runtime or in-game test occurred.
+- Next: stop inspecting HynisLoader as if it were the product. Decide and document the smallest BeMod integration proof: a version-pinned embedded shim that emits a verifiable marker/log in the Minecraft process, followed by one harmless confirmed game callback. Before any IPA modification, establish the actual injection/re-signing workflow and preserve the original IPA.
