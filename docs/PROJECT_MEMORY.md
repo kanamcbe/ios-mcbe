@@ -223,3 +223,57 @@ Observed:
 - No IPA modifications, signing, repackaging, SideStore installation, or launch occurred.
 
 Next: inspect each framework executable's CPU type, load commands, dependent dylibs, rpaths, and code-signature range. Then inspect the main app's Objective-C class/selector and exported symbol strings only if useful, without patching the executable.
+
+## Embedded framework Mach-O inspection — 2027-01-01
+
+User successfully ran the Python standard-library parser in a-Shell for all five framework executables in the untouched IPA.
+
+Observed for every framework:
+- CPU type `0x100000c` = ARM64.
+- File type `6` = MH_DYLIB (dynamic library).
+- Each has a code-signature load-command range. This indicates an embedded signature blob is referenced, but does not prove cryptographic validity or compatibility after modification.
+
+Per-framework results:
+
+1. HttpClient
+   - 23 load commands.
+   - Self-ID load command: `@rpath/HttpClient.framework/HttpClient`.
+   - Dependencies: Foundation, Security, CoreFoundation, CFNetwork, libSystem.B, libc++, libobjc.
+   - Signature range: offset 5,160,512; size 40,640.
+
+2. MinecraftSwift
+   - 38 load commands.
+   - Self-ID: `@rpath/MinecraftSwift.framework/MinecraftSwift`.
+   - Dependencies include libc++, libSystem.B, CoreFoundation, Foundation, StoreKit, libobjc, Swift runtime libraries; weak links include several Swift libraries; `@rpath/libswift_Concurrency.dylib` is weak-linked.
+   - RPATH: `/usr/lib/swift`.
+   - Signature range: offset 145,440; size 1,488.
+
+3. PlayFabMultiplayerFramework_iOS
+   - 24 load commands.
+   - Self-ID: `@rpath/PlayFabMultiplayerFramework_iOS.framework/PlayFabMultiplayerFramework_iOS`.
+   - Dependencies: libc++, CFNetwork, UIKit, Security, Foundation, libSystem.B, CoreFoundation, libobjc.
+   - RPATHs: `@executable_path/Frameworks`, `@loader_path/Frameworks`.
+   - Signature range: offset 4,119,664; size 32,560.
+
+4. Xal
+   - 32 load commands.
+   - Self-ID: `@rpath/Xal.framework/Xal`.
+   - Dependencies include sqlite3, Network (weak), SystemConfiguration, zlib, AuthenticationServices (weak), CoreGraphics, Foundation, HttpClient, libc++, SafariServices (weak), Security, UIKit, WebKit, libSystem.B, CoreFoundation, libobjc.
+   - RPATHs: `@executable_path/Frameworks`, `@loader_path/Frameworks`.
+   - Signature range: offset 1,775,856; size 14,192.
+
+5. xsapi-c
+   - 26 load commands.
+   - Self-ID: `@rpath/xsapi-c.framework/xsapi-c`.
+   - Dependencies: CFNetwork, UIKit, Foundation, Xal, libc++, HttpClient, Security, libSystem.B, CoreFoundation, libobjc.
+   - RPATHs: `@executable_path/Frameworks`, `@loader_path/Frameworks`.
+   - Signature range: offset 2,042,864; size 16,288.
+
+Interpretation:
+- The five frameworks are ARM64 dynamic libraries, matching the main executable's ARM64 architecture.
+- The dependency graph confirms Xal depends on HttpClient and xsapi-c depends on both Xal and HttpClient; MinecraftSwift depends on the bundled Swift concurrency dylib (weak link).
+- The main app links the five frameworks by @rpath, but this does not establish a general plugin API or prove a new framework can be loaded without editing the app's load commands / using an existing supported loading mechanism.
+- Signature load-command presence is not signature verification.
+- No IPA extraction, mutation, binary patch, re-signing, repackaging, SideStore installation, or device launch occurred.
+
+Next: inspect app bundle resources/Info.plist for URL schemes, extensions, embedded provisioning/profile and signing metadata; consider public Objective-C runtime metadata/exported symbols only if a safe read-only route is available. Avoid patching Minecraft binary until a concrete supported hook is identified.
