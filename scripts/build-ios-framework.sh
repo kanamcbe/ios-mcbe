@@ -51,7 +51,12 @@ cat > "$FRAMEWORK/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-ACTUAL_ID="$(xcrun --sdk iphoneos otool -D "$FRAMEWORK/BeModBootstrap" | tail -n 1 | tr -d '\r')"\nEXPECTED_ID="@rpath/BeModBootstrap.framework/BeModBootstrap"\nif [[ "$ACTUAL_ID" != "$EXPECTED_ID" ]]; then\n  echo "Unexpected framework install name: $ACTUAL_ID" >&2\n  exit 1\nfi
+ACTUAL_ID="$(xcrun --sdk iphoneos otool -D "$FRAMEWORK/BeModBootstrap" | tail -n 1 | tr -d '\r')"
+EXPECTED_ID="@rpath/BeModBootstrap.framework/BeModBootstrap"
+if [[ "$ACTUAL_ID" != "$EXPECTED_ID" ]]; then
+  echo "Unexpected framework install name: $ACTUAL_ID" >&2
+  exit 1
+fi
 
 file "$FRAMEWORK/BeModBootstrap"
 xcrun lipo -info "$FRAMEWORK/BeModBootstrap"
