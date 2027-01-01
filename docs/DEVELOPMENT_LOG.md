@@ -147,3 +147,13 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - This confirms Bedrock document import declarations, not a generic plugin loader.
 - No IPA mutation/sign/install/launch.
 - Next targeted read-only clue search: main executable printable strings for dynamic-loading and plugin-related terms.
+
+## 2027-01-01 — Main executable string clue scan
+
+- User scanned printable strings in the original main executable for dynamic-loading and plugin terms.
+- No clear `dlopen`, `dlsym`, `NSBundle`, or `loadAndReturnError` strings appeared.
+- Broad `mod` matches were mostly unrelated model/module/Modulus/graphics mode/V8 internals; these are false positives for native mod loading.
+- This is weak negative evidence only, not proof the APIs are absent; stripped/indirect references may not appear as strings.
+- V8 JS/Wasm module support is not native iOS plugin support.
+- No IPA mutation/sign/install/launch.
+- Stop broad string scans. Next work should focus on a concrete supported Bedrock pack integration path or a controlled app-code hook, not speculative binary patching.
