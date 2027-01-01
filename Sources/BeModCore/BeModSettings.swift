@@ -30,8 +30,8 @@ public enum BeModLogLevel: String, Codable, CaseIterable, Equatable, Sendable {
     case debug
 }
 
-/// First-pass Settings data model. Persistence and live UI binding are added
-/// separately; these values do not change Minecraft settings.
+/// BeMod preferences. These values configure BeMod's own UI and diagnostics;
+/// they do not change Minecraft graphics, gameplay, network, or permissions.
 public struct BeModSettings: Codable, Equatable, Sendable {
     public var showMenuShortcut: Bool
     public var reopenLastPage: Bool
