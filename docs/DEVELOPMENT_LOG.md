@@ -436,3 +436,12 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - These are weak negative results only: stripped symbols, Swift/C++ mangling, indirect calls, or implementation in other frameworks/binaries can hide the relevant path. They do not establish that renderer/input functionality is absent.
 - No IPA contents were modified; no build, signing, install, launch, or in-game test occurred.
 - Next: avoid further broad ASCII string scans. Inspect Mach-O symbol/export metadata and targeted Objective-C class/selector metadata in the main executable and relevant embedded frameworks, then follow only evidence-backed candidates.
+
+
+## 2027-01-01 — Filtered Mach-O symbol scan
+
+- User ran a read-only scan of the main executable's 5,488-entry LC_SYMTAB for defined section symbols matching game lifecycle, client, input, UI, Cohtml, rendering, and dynamic-loading terms.
+- The filtered scan returned six entries; all were data symbols for the AppPlatform ServiceLocator and Cohtml RenderFrame allocator state. No callable touch-dispatch, game-client, or loader function was identified by these names.
+- This does not prove such code is absent: the symbol table is limited/partially stripped, C++ names may not contain the searched terms, and relevant implementations may be in other images or reachable indirectly.
+- Stop repeating keyword-only symbol scans. Next inspect Objective-C runtime metadata and the app initialization path, then follow concrete references rather than guessing hook targets.
+- No IPA mutation, build, signing, install, launch, or in-game verification occurred.
