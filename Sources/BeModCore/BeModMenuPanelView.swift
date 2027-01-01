@@ -94,7 +94,7 @@ final class BeModMenuPanelView: UIView {
         addSubview(titleLabel)
         addSubview(closeButton)
         addSubview(contentStack)
-        close.accessibilityLabel = "Close BeMod menu"
+        closeButton.accessibilityLabel = "Close BeMod menu"
     }
 
     override func layoutSubviews() {
