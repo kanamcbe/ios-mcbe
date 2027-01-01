@@ -20,10 +20,10 @@ public final class BeModOverlayView: UIView {
     private let toggleButton = UIButton(type: .system)
     private var panelView: BeModMenuPanelView!
 
-    public init(scale: BeModMenuScale = .medium, settingsStore: BeModSettingsStore = BeModSettingsStore()) {
+    public init(scale: BeModMenuScale? = nil, settingsStore: BeModSettingsStore = BeModSettingsStore()) {
         let loadedSettings = settingsStore.load()
         self.settings = loadedSettings
-        self.scale = loadedSettings.menuScale
+        self.scale = scale ?? loadedSettings.menuScale
         super.init(frame: .zero)
         configureButton(modsButton, title: "Mods", accessibilityLabel: "Open Mods")
         configureButton(settingsButton, title: "Settings", accessibilityLabel: "Open Settings")
