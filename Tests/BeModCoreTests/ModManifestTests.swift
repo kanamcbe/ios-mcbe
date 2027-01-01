@@ -68,4 +68,21 @@ final class ModManifestTests: XCTestCase {
 
         XCTAssertEqual(decoded, manifest)
     }
+
+    func testValidatedDecoderAcceptsValidManifest() throws {
+        let json = """
+        {"identifier":"example.mod","name":"Example","version":"1.0.0","apiVersion":"1","kind":"wasm"}
+        """
+        let manifest = try ModManifest.decodeValidated(from: Data(json.utf8))
+        XCTAssertEqual(manifest.identifier, "example.mod")
+    }
+
+    func testValidatedDecoderRejectsUnsafeManifest() throws {
+        let json = """
+        {"identifier":"../escape","name":"Example","version":"1.0.0","apiVersion":"1","kind":"wasm"}
+        """
+        XCTAssertThrowsError(try ModManifest.decodeValidated(from: Data(json.utf8))) { error in
+            XCTAssertEqual(error as? ManifestDecodingError, .validationFailed([.invalidIdentifier]))
+        }
+    }
 }
