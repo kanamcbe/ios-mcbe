@@ -478,3 +478,13 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - These class method names establish concrete candidates for the rendering-view and external input-device paths. They do not establish the UIKit gameplay touch path, method implementation semantics, a safe hook point, or an available native mod API.
 - All work was read-only against the user's local IPA. No IPA mutation, build, signing, installation, launch, or in-game test occurred.
 - Efficiency improvement: stop running one-class-at-a-time selector scripts. Next use one consolidated parser to enumerate the remaining relevant classes and their method names, then extract type encodings and IMP addresses only for a shortlist of touch/view lifecycle methods. Avoid repeating broad string scans and avoid analyzing unrelated classes.
+
+
+## 2027-01-01 — Overlay layout hardening
+
+- Inspected the existing portable overlay model, layout, settings store, and unit tests on `work/initial-foundation`; preserved those implementations rather than recreating them.
+- Created `work/overlay-layout-hardening` from the existing working branch so the change is isolated and `main` remains untouched.
+- Hardened `BeModOverlayLayout` to clamp controls to the supplied viewport and safe-area insets. Expanded controls now scale down for compact landscape/small host views and keep the two shortcuts separate from the bottom toggle.
+- Added regression tests for compact landscape, extreme safe insets, tiny/zero-sized viewports, control containment, and overlap.
+- Verification: source and tests were reviewed through GitHub. No Apple SDK build or local `swift test` was run in this session. Existing recent GitHub Actions runs on the prior branch were cancelled; no CI pass is claimed. No UIKit adapter, IPA packaging, signing, installation, or in-game overlay test was performed.
+- Next: run the Swift package test suite on CI; then implement a separate UIKit adapter target only after its host-view lifecycle and touch pass-through behavior can be tested independently. Do not connect it to Minecraft touch IMPs or private C++ helpers.
