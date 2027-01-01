@@ -373,3 +373,13 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - GitHub commits: source `4a89c52645d4c7341ef92c65ffc1d32935694ac9`; test `25d7c14fe297637e6f48f149870a0b720a82999d`; package wiring `ce527ab2b30c30c904481527246a7bd123cd39d1`.
 - Verification: each file was fetched back from the branch and content verified. GitHub Actions query returned no workflow runs for the package commit; no successful CI/build is claimed. No Apple-platform build, framework packaging, iPhone host-app load, IPA modification, Minecraft injection, installation, launch, or in-game callback has been performed.
 - Next: obtain a real Apple-platform build of the dynamic framework and load it from a controlled iOS host app; verify exported C symbols and the log marker before attempting Minecraft integration.
+
+
+## 2027-01-01 — BeMod ModMenu navigation foundation
+
+- Added `Sources/BeModCore/ModMenuModel.swift` with the initial home destinations and stable primary actions: `Mods` and `Settings`.
+- The model supports navigation from Home to the Mods page or Settings page and a return-to-Home operation.
+- Added `Tests/BeModCoreTests/ModMenuModelTests.swift` covering button order/titles and each navigation transition.
+- This is a platform-independent navigation model only. It does not draw buttons in Minecraft, intercept touch input, enumerate real loaded modules, or display runtime state. A Minecraft UI/render/input adapter remains required.
+- Source and tests were committed to `work/initial-foundation`; GitHub Actions execution and test results have not yet been checked.
+- Next: add the Minecraft-side UI adapter only after the in-process bridge and rendering/input path are established; connect the Mods page to actual runtime state rather than placeholder data.
