@@ -278,3 +278,47 @@ References:
 - https://github.com/vanhoof/HyniSign/blob/main/Makefile
 - https://github.com/vanhoof/HyniSign/blob/main/.github/workflows/ci.yml
 - https://github.com/vanhoof/HyniSign/blob/main/README.md
+
+
+## 2027-01-01 — iOS embedded-code and sideload signing research
+
+### Platform rules confirmed from Apple documentation
+
+- Apple documents that iOS supports third-party **frameworks** embedded at the top level of an app bundle, conventionally under `App.app/Frameworks/`.
+- Apple explicitly states that iOS does **not** support third-party standalone dynamic libraries (the ordinary loose `.dylib` form), except Swift system libraries supplied by Xcode. This is an important distinction for HynisLoader's released loose dylib artifact: its Mach-O validity and ARM64 architecture do not establish that the artifact is a supported iOS bundle layout.
+- iOS validates linked dynamic code at launch. Apple's platform security description says a third-party framework linked by an app must have a matching Team ID to the main executable (or be an Apple platform library). Re-signing a modified app and its nested framework under one development team is therefore a plausible route, but it does not prove the app will launch or that the loader will resolve the framework.
+- Apple says nested executable code must be signed as nested code; framework signing and the outer app signature are separate steps. Do not add macOS-only Hardened Runtime entitlements such as disable-library-validation to an iOS design based on similarly named macOS docs.
+- Apple's bundle guidance says the app bundle is read-only at runtime on iOS. MOD data/config must live in a writable app data location, not be written back into the signed app bundle after install.
+
+### SideStore / SideSign findings
+
+- SideStore's own project description says it re-signs sideloaded apps with the user's personal development certificate before installation. SideStore is an installation/signing route, not a jailbreak or process-attachment mechanism.
+- SideSign (SideStore's signing library) documents support for recursively signing nested app extensions, plugins and embedded frameworks, as well as main executables and entitlements. This supports investigating a framework-based pre-install injection workflow.
+- These project descriptions do **not** prove that the current SideStore UI accepts an arbitrarily modified Minecraft IPA, preserves a newly inserted framework/load command correctly, or can sign every relevant nested component in this exact IPA. Those exact behaviors remain to be tested or verified in source.
+
+### Encryption is a separate hard gate
+
+- OWASP MASTG's non-jailbroken dynamic-analysis guidance says patch-and-repackage injection can work on a non-jailbroken device, but an App Store-derived executable must first be decrypted; it notes temporary jailbreak access is required to decrypt an App Store binary. A pre-decrypted IPA from another legitimate development/source route avoids that particular decryption step.
+- The user's IPA source and actual FairPlay encryption state have not yet been established. The existing ZIP/Info.plist/Mach-O observations do not establish decryption. We must inspect the Mach-O encryption load command and `cryptid` read-only before deciding whether the current IPA is patchable.
+
+### Revised technical assessment
+
+A non-jailbroken, pre-install integration remains a credible research path, but the supported layout to investigate is **an embedded iOS framework**, not a loose standalone dylib. A modified main executable must contain a valid dependency/load path to that framework (or another proven explicit call mechanism); merely copying a framework into the bundle is insufficient. The framework and executable must be signed compatibly, and the original IPA must remain untouched.
+
+The next concrete gates, in order:
+1. Read-only inspect the user's IPA main executable for `LC_ENCRYPTION_INFO` / `LC_ENCRYPTION_INFO_64` and `cryptid`; record whether the executable is encrypted. Do not modify it.
+2. Read-only inspect the Mach-O header/load-command area for available header padding and existing framework load paths; no patching yet.
+3. Build a tiny original iOS framework and a controlled test app, verify nested signing and load-at-launch on the user's iPhone/iOS version through a supported signing route.
+4. Only after that controlled test succeeds, evaluate a duplicate Minecraft IPA and a harmless marker-only shim.
+
+### Sources reviewed
+
+- Apple, Placing Content in a Bundle: https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- Apple Platform Security, App code signing process: https://support.apple.com/guide/security-pdf/app-code-signing-process-sec7c917bf14/web
+- Apple, Embedding nonstandard code structures in a bundle: https://developer.apple.com/documentation/xcode/embedding-nonstandard-code-structures-in-a-bundle
+- SideStore project: https://git.sidestore.io/SideStore/SideStore
+- SideSign project: https://github.com/SideStore/SideSign
+- OWASP MASTG, Dynamic Analysis on Non-Jailbroken Devices: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/
+- OWASP MASTG, Injecting Libraries into an IPA Manually: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0091/
+
+Status: desktop documentation research only. The user's Minecraft IPA has not yet been checked for cryptid in this session. No framework has been built; no IPA has been modified, signed, installed, launched, or tested.
