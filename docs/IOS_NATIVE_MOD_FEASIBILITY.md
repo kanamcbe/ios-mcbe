@@ -1,0 +1,188 @@
+# iOS Bedrock Native MOD Feasibility Research
+
+Date: 2027-01-01
+Target under investigation: Minecraft Bedrock iOS 1.26.71 on iPhone 16e / iOS 27.2.1 (user-reported).
+Status: desktop research and previously user-reported read-only IPA observations only. No IPA modification, signing, installation, or device runtime test was performed.
+
+## Executive conclusion
+
+A true Bedrock-native MOD framework is not an ordinary standalone iOS app feature. BeMod must execute in, or be called by, the Minecraft process to inspect or alter client-side game state, rendering, input, audio, and UI. A separate sandboxed BeMod app cannot simply attach to Minecraft's memory or inject a library.
+
+The most plausible research direction is a **Minecraft-bundled integration host**: add a version-pinned BeMod bridge/loader to the Minecraft app bundle, then expose a narrow, stable MOD API to modules. This requires proving a legitimate and repeatable way for the modified Minecraft executable to call the host. Merely adding a .framework to Frameworks/ or re-signing an IPA does not create a call site or plugin loader.
+
+A second, lower-risk direction is an interpreted runtime (for example, a WASM runtime embedded in the host) with a deliberately restricted host API. This can execute MOD logic as data without loading arbitrary native dylibs, but it still needs the Minecraft-side bridge and cannot automatically access private engine internals. It is a potential first runtime, not proof that all native-level features are achievable.
+
+**Feasibility status:**
+- Separate BeMod app freely injecting native code into stock Minecraft: not supported by normal iOS app sandbox/signing model.
+- Modified Minecraft bundle with an embedded, pre-signed host and explicit call path: technically conceivable, but not yet proven for this Minecraft build and remains update-fragile.
+- Dynamic third-party native MOD dylibs downloaded after install: blocked or heavily constrained by iOS code-signing/library-validation policy; do not design around unrestricted dlopen.
+- Interpreted/WASM MODs inside an embedded host: plausible as a controlled runtime, contingent on a working game bridge and an appropriate runtime/API.
+- Bedrock Script API/Add-ons: official supported customization surface, but does not satisfy the product definition of a true native Bedrock MOD framework by itself.
+
+## 1. Can iOS Minecraft receive a native MOD mechanism?
+
+Minecraft Bedrock's client is native C++ code. Community native-modding references identify Clang/libc++ as the relevant compiler family for iOS targets, but compiler/ABI compatibility alone does not provide a loader, stable ABI, or supported hooks.
+
+The target IPA observations recorded in PROJECT_MEMORY.md:
+- App bundle: minecraftpe.app; executable: minecraftpe; bundle ID com.mojang.minecraftpe; version 1.26.71; minimum OS 14.0.
+- Main executable is ARM64 Mach-O and links five embedded frameworks via @rpath.
+- The five observed frameworks are ARM64 dynamic libraries.
+- No public MOD/plugin loader or supported BeMod extension point has been established by those observations.
+- Prior string scans did not find clear dlopen/dlsym/NSBundle loader strings. This is weak negative evidence only; it does not prove no indirect loading mechanism exists.
+- IPA bytes have not been provided to this assistant; observations above came from user-run read-only a-Shell commands.
+
+Implication: we cannot assume Minecraft already has a generic plugin interface. If none exists, BeMod needs a host call path. Candidate research tracks:
+A. Find a real, existing, supported Minecraft extension entry point (not yet found).
+B. Build a version-specific embedded host and prove a safe, minimal call path from Minecraft into it.
+C. Evaluate an interpreted runtime behind that host for MOD logic.
+Do not begin with broad binary patching or arbitrary runtime hooks. First prove a single harmless callback and a reproducible build/sign/launch path.
+
+## 2. Minecraft ↔ BeMod connection architecture
+
+Preferred conceptual architecture:
+
+1. **Minecraft integration shim (in the Minecraft process):** a small, version-pinned native component called through an explicit integration point. It owns the game-thread boundary and translates verified game events/state into the public BeMod API.
+2. **BeMod host/runtime:** owns module discovery, manifest validation, dependency resolution, capability permissions, lifecycle, settings schema, logging, and fault containment.
+3. **MOD modules:** initially interpreted/sandboxed modules where practical; native modules only if the signing and loading model is proven and explicitly constrained.
+4. **ModMenu UI:** displays actual runtime state reported by the host. It must never show an imported-but-not-running package as loaded.
+5. **BeMod companion app (optional):** package authoring/import, update and settings tools. It cannot directly read Minecraft's private container or memory. Data transfer must use user-mediated Files/document-picker flows, or an explicitly entitled shared container if both binaries are under the same developer team (not assumed for the stock Minecraft app).
+
+The integration shim must expose only verified capabilities. Example API areas, each individually gated:
+- lifecycle: onLoad, onEnable, onDisable, onUnload (unload only if safe);
+- game events: tick, player/world/session events;
+- read-only player/world snapshots;
+- controlled UI overlay registration;
+- audio capture/playback and spatial audio;
+- rendering hooks;
+- input hooks;
+- networking.
+Do not claim a capability until a proof-of-concept demonstrates it on the exact game build.
+
+A separate app and Minecraft do not automatically share files, memory, or IPC. Apple documents that apps are sandboxed and that App Groups require matching entitlements configured for apps from the same developer team. Since Minecraft is a third-party app, BeMod cannot assume it can add an App Group entitlement to the unmodified official app. User-mediated document import/export is the conservative transfer route until a bundled integration is proven.
+
+## 3. iOS signing, sandbox, and executable-code constraints
+
+Apple's platform security documentation establishes:
+- iOS requires executable code to be signed with an Apple-issued certificate.
+- Dynamic libraries linked into a process are subject to code-signature validation; Apple describes Team ID matching for app-embedded frameworks.
+- iOS provisioning profiles constrain who may sign code, which apps may be signed, where/when they may run, and which entitlements they may have.
+- App sandboxes isolate app containers. App Groups and their IPC/shared-container facilities require explicit entitlements and a common developer-team setup.
+- Apple's App Store agreement generally disallows downloading/installing executable code, with limited rules for interpreted code; this is a distribution-policy constraint distinct from whether a local technical prototype can run.
+
+Consequences for BeMod:
+- SideStore installation does not grant unrestricted access to another process, private entitlements, JIT, debugger/task-port access, or arbitrary code injection.
+- Re-signing a modified IPA is not proof that its new frameworks can be loaded. The host must contain a call path, nested code must be signed consistently, and iOS must accept the resulting app and libraries.
+- A downloaded native dylib is not a safe baseline. It may fail signature/library validation and would create a serious security and update problem.
+- Prefer modules as data interpreted by an embedded runtime. This still needs a defined host API and must not be presented as unrestricted native code.
+- A companion app cannot directly browse Minecraft's app container. Use Files/document picker for explicit transfer, unless a shared entitlement is genuinely available in a custom bundled build.
+- Do not assume macOS Hardened Runtime entitlements (such as allow-jit or disable-library-validation) are available to an ordinary iOS app. Apple's docs for similarly named entitlements are not evidence that iOS grants them.
+
+This is a technical assessment, not legal advice. Distribution and Minecraft terms must be reviewed separately before public release.
+
+## 4. MOD loading, disabling, and settings
+
+Separate the package lifecycle from the runtime lifecycle:
+
+- **Discovered:** manifest found.
+- **Validated:** archive, hashes, ABI/API version, permissions, dependencies and entry point checked.
+- **Installed:** copied atomically into BeMod-owned storage.
+- **Enabled:** user intent recorded; dependencies satisfied.
+- **Loaded:** runtime actually instantiated the module.
+- **Running:** callbacks are registered and the module is active.
+- **Failed / blocked:** explicit reason and diagnostics.
+
+A ModMenu entry may say Running only after the host confirms successful initialization. Imported, installed, enabled, loaded and running are different states.
+
+Recommended manifest/runtime contract:
+- stable MOD identifier and semantic version;
+- supported Minecraft build range;
+- BeMod API version and runtime kind;
+- entry point and module hash;
+- declared capabilities and permission prompts;
+- dependencies/conflicts;
+- settings schema with validated defaults;
+- lifecycle hooks and resource limits.
+
+Enable/disable:
+- Interpreted modules can usually be disabled by stopping callback dispatch and releasing host-owned resources.
+- Unload is only supported if the runtime guarantees safe teardown. Native hooks, callbacks, audio/render resources and engine references may not be safely removable.
+- For native modules, design "disable" as a cooperative inactive state; require Minecraft restart for full unload unless proven otherwise.
+- Add watchdog/time budgets, memory limits where supported, exception boundaries, and fail-closed behavior. In-process native crashes can still crash Minecraft; a WASM/interpreted sandbox may improve isolation but does not eliminate host bugs.
+
+Settings:
+- MOD declares a typed schema (boolean, number/range, enum, string, keybind where supported).
+- Host validates and stores settings in BeMod-owned persistent storage.
+- Runtime receives settings changes through a controlled API.
+- Settings must not be confused with game state; never fabricate unavailable telemetry.
+- Use per-MOD versioned settings migrations and reset/export controls.
+
+## 5. Four core questions — current answer
+
+### Can we add a true native MOD mechanism?
+Not through an ordinary separate app attaching to stock Minecraft. A modified/bundled Minecraft integration host is the leading hypothesis, but not proven. A native module loader and a stable game API still need a minimal end-to-end proof.
+
+### How does Minecraft communicate with BeMod?
+The reliable conceptual route is an in-process shim calling an embedded BeMod host. Companion-app communication is only for package/config transfer and must use documented user-mediated or explicitly entitled mechanisms. No cross-process memory access is assumed.
+
+### What do signing and sandbox rules mean?
+Every executable component must satisfy iOS signing rules. Sandbox isolation prevents BeMod from simply opening Minecraft's private files or memory. App Groups require matching entitlements; SideStore does not remove these constraints. Downloaded native code is not a viable default module format.
+
+### How should modules load, stop and configure?
+Use a host-controlled lifecycle and capability API. Distinguish installed/enabled/loaded/running. Prefer interpreted modules for a first runtime; cooperative disable first, full unload only where safe. Store typed settings separately and expose real runtime status to ModMenu.
+
+## 6. Recommended staged proof plan
+
+P0 — Establish integration feasibility (no patch yet)
+- Preserve original IPA.
+- Complete read-only inventory of executable, load commands, symbols/strings where useful, signatures, embedded frameworks and app metadata.
+- Identify whether a documented call site or supported extension point exists.
+- Decide what signing workflow is available for a user-owned test copy. Do not assume entitlement availability.
+Exit: written evidence for a specific integration point, or a documented no-go for that route.
+
+P1 — Minimal embedded-host proof
+- Build a harmless native host component with one exported function and a visible/loggable version marker.
+- Add a call from a controlled test host first; only then investigate the exact Minecraft integration.
+- Prove nested code signing and launch on a test copy without altering the original.
+Exit: modified app launches and calls the host once; no MOD execution yet.
+
+P2 — Game bridge proof
+- Expose one harmless, verified Minecraft event or read-only value.
+- Confirm thread, lifetime and version assumptions.
+Exit: repeatable in-game callback on Minecraft 1.26.71.
+
+P3 — First module runtime
+- Compare an embedded WASM/interpreter runtime with a statically bundled native module approach.
+- Implement one toy MOD with load, enable, disable, settings and error reporting.
+Exit: ModMenu status matches actual runtime state; test survives enable/disable cycles.
+
+P4 — Real MODs
+- Debug overlay after verified player/world APIs.
+- Optimization only after render/tick profiling and safe hooks exist.
+- Voice Chat only after microphone/audio APIs, session identity and Java Simple Voice Chat interoperability/gateway design are independently proven.
+
+## 7. Risks and open questions
+
+- No official Bedrock iOS native MOD API or generic client plugin loader has been established.
+- The Minecraft executable is version-specific and may be stripped/obfuscated; private binary hooks can break on every update.
+- We do not yet know whether a modified Minecraft app can be reliably packaged, signed and launched on the user's device with the intended host component.
+- A new embedded host does not magically grant private iOS entitlements.
+- App Store distribution may impose additional restrictions beyond a local SideStore experiment.
+- A native module running in-process can crash or corrupt Minecraft. Full isolation is not available merely by using a manifest.
+- Performance mods require measured access to the render/tick pipeline; no such access has been proven.
+- Voice Chat requires working microphone/audio integration and separate protocol interoperability; it is not a first loader proof.
+
+## Sources
+
+- Apple Platform Security — mandatory code signing and dynamic-library validation: https://support.apple.com/guide/security-pdf/app-code-signing-process-sec7c917bf14/web
+- Apple Developer — provisioning profile fundamentals: https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles
+- Apple Developer — shared data and app sandbox/App Groups: https://developer.apple.com/documentation/technologyoverviews/shared-data
+- Apple Developer — App Groups entitlement: https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.application-groups
+- Apple Developer — App Store executable-code rules: https://developer.apple.com/support/terms/apple-developer-program-license-agreement/
+- Microsoft Learn — Bedrock architecture, protocol instability and unsupported client/server protocol use: https://learn.microsoft.com/minecraft/creator/documents/moreinfosources?view=minecraft-bedrock-stable
+- Microsoft Learn — Bedrock Script API on Dedicated Server (not a native client plugin API): https://learn.microsoft.com/en-us/minecraft/creator/documents/scriptingservers?view=minecraft-bedrock-stable
+- Minecraft Help — Add-Ons are resource/behavior packs, distinct from Java Edition mods: https://help.minecraft.net/hc/en-us/articles/4409140076813
+- Bedrock Native Modding community wiki — iOS compiler/STL guidance (community source, not an official Mojang API): https://bedrock-native-modding.github.io/wiki/tools/configuring-your-compiler.html
+
+## Verification statement
+
+This document records a desktop research assessment and historical user-reported read-only IPA observations. No code was added to the Minecraft IPA, no native loader was built, no IPA was re-signed, no SideStore install or launch was performed, and no in-game MOD was loaded. All implementation feasibility claims remain provisional until the proof-plan exit criteria are met.
