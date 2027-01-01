@@ -492,3 +492,22 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Follow-up test correction: the new compact-landscape test initially detected that the top shortcuts and bottom toggle could touch at their edges. Added a vertical separation budget to the expanded-layout calculation; this was caught by the new regression test before treating the change as complete.
 
 - Verification update: reconstructed an isolated Swift package from the exact fetched overlay layout source and overlay layout test source, then ran `swift test` with Swift 6.2.1 on Linux. Result: 6 overlay-layout tests passed, 0 failures. This is a focused host-side test of the changed layout code, not a full repository test run, Apple SDK build, or iOS runtime test.
+
+
+## 2027-01-01 — Mac-free CI build path
+
+- User confirmed there is no Mac or PC available; the iPhone has a-Shell,
+  SideStore, and LiveContainer. LiveContainer is for temporary verification only;
+  the final target remains a directly installed Minecraft IPA.
+- Added `.github/workflows/ios-validation.yml` on
+  `work/overlay-layout-hardening`: macOS Swift package tests plus an iOS ARM64
+  compile check using the hosted iPhoneOS SDK, with a short-lived diagnostic
+  artifact.
+- Added `docs/MAC_FREE_BUILD_PATH.md` documenting the Mac-free workflow and
+  acceptance gates.
+- Important: the SwiftPM dynamic product artifact is not yet a final embedded
+  `.framework`; workflow success is not yet known. No build result, framework
+  load, IPA modification, signing, direct install, or Minecraft runtime test is
+  claimed.
+- Next: inspect the Actions run; fix any real failures; then package and inspect
+  a proper framework bundle before considering any IPA integration.
