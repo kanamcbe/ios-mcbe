@@ -9,6 +9,7 @@ final class BeModMenuPanelView: UIView {
     private var settings: BeModSettings
     private let titleLabel = UILabel()
     private let contentStack = UIStackView()
+    private let closeButton = UIButton(type: .system)
     private var onClose: (() -> Void)?
     private var onSettingsChanged: ((BeModSettings) -> Void)?
 
@@ -79,10 +80,9 @@ final class BeModMenuPanelView: UIView {
         layer.shadowRadius = 18
         layer.shadowOffset = CGSize(width: 0, height: 8)
 
-        let close = UIButton(type: .system)
-        close.setTitle("Close", for: .normal)
-        close.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
-        close.addTarget(self, action: #selector(closePressed), for: .touchUpInside)
+        closeButton.setTitle("Close", for: .normal)
+        closeButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        closeButton.addTarget(self, action: #selector(closePressed), for: .touchUpInside)
 
         titleLabel.font = .systemFont(ofSize: 19, weight: .bold)
         titleLabel.textColor = .label
@@ -92,7 +92,7 @@ final class BeModMenuPanelView: UIView {
         contentStack.spacing = 14
 
         addSubview(titleLabel)
-        addSubview(close)
+        addSubview(closeButton)
         addSubview(contentStack)
         close.accessibilityLabel = "Close BeMod menu"
     }
@@ -102,10 +102,8 @@ final class BeModMenuPanelView: UIView {
         let inset: CGFloat = 18
         titleLabel.frame = CGRect(x: inset, y: 16, width: bounds.width - 100, height: 28)
         let closeSize = closeButtonSize
-        if let close = subviews.compactMap({ $0 as? UIButton }).first {
-            close.frame = CGRect(x: bounds.width - inset - closeSize.width, y: 14,
-                                 width: closeSize.width, height: closeSize.height)
-        }
+        closeButton.frame = CGRect(x: bounds.width - inset - closeSize.width, y: 14,
+                                   width: closeSize.width, height: closeSize.height)
         contentStack.frame = CGRect(x: inset, y: 58,
                                     width: max(0, bounds.width - inset * 2),
                                     height: max(0, bounds.height - 74))
