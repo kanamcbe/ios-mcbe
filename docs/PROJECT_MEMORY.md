@@ -51,7 +51,7 @@ Validation:
 - No in-game UI or MOD loading has been verified.
 
 Latest known branch commit at time of writing:
-`6938cd278e2bfc417f6bb12dbc5d0408b63a88f7`
+`c7b74a2c127143bda0be7f707d302a40680998d1`
 
 ## a-Shell and IPA integration notes
 
