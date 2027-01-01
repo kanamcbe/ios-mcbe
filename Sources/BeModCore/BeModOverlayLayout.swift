@@ -13,12 +13,17 @@ public struct BeModOverlayInsets: Equatable, Sendable {
         self.bottom = bottom
         self.left = left
     }
+
+    private static func contains(_ rect: CGRect, _ point: CGPoint) -> Bool {
+        point.x >= rect.minX && point.x <= rect.maxX &&
+        point.y >= rect.minY && point.y <= rect.maxY
+    }
 }
 
 /// Geometry for the floating overlay. Coordinates are in points, not pixels.
 /// All visible controls are clamped to the safe viewport, including compact
 /// landscape and unusually small host views.
-public struct BeModOverlayLayout: Equatable, Sendable {
+public struct BeModOverlayLayout: Sendable {
     public let modsFrame: CGRect?
     public let settingsFrame: CGRect?
     public let toggleFrame: CGRect
@@ -83,9 +88,9 @@ public struct BeModOverlayLayout: Equatable, Sendable {
     /// Returns a BeMod action only when the point hits one of its visible controls.
     /// A nil result means the adapter should leave the touch with Minecraft.
     public func hitTest(_ point: CGPoint) -> BeModOverlayAction? {
-        if toggleFrame.contains(point) { return .toggleOverlay }
-        if let settingsFrame, settingsFrame.contains(point) { return .settings }
-        if let modsFrame, modsFrame.contains(point) { return .mods }
+        if Self.contains(toggleFrame, point) { return .toggleOverlay }
+        if let settingsFrame, Self.contains(settingsFrame, point) { return .settings }
+        if let modsFrame, Self.contains(modsFrame, point) { return .mods }
         return nil
     }
 }
