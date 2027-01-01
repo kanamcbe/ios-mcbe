@@ -427,3 +427,12 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Recreated the overlay, settings and navigation source subset in an isolated Swift package using Swift 6.2.1 on Linux.
 - Build succeeded and 13 XCTest cases passed with 0 failures, covering overlay state, geometry/hit-testing, safe insets/scale, settings defaults/Codable, and UserDefaults persistence/reset.
 - This was an isolated subset check, not the repository's full `swift test`, not GitHub Actions CI, and not an Apple/iOS build. It does not verify UIKit/Metal integration or Minecraft touch pass-through.
+
+
+## 2027-01-01 — Targeted renderer/input string scan
+
+- User ran a read-only Python scan of the Minecraft 1.26.71 main executable for UIKit, Metal view/layer, touch dispatch, display-link and game-controller strings. No queried strings were found.
+- User repeated a focused scan against `MinecraftSwift.framework/MinecraftSwift` for UIKit view/controller, Metal view/layer, touch, layout and drawing selectors. No queried strings were found.
+- These are weak negative results only: stripped symbols, Swift/C++ mangling, indirect calls, or implementation in other frameworks/binaries can hide the relevant path. They do not establish that renderer/input functionality is absent.
+- No IPA contents were modified; no build, signing, install, launch, or in-game test occurred.
+- Next: avoid further broad ASCII string scans. Inspect Mach-O symbol/export metadata and targeted Objective-C class/selector metadata in the main executable and relevant embedded frameworks, then follow only evidence-backed candidates.
