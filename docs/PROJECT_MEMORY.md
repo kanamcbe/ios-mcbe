@@ -305,3 +305,30 @@ Acceptance checks for the first pair:
 - No claim of native top-corner buttons, Files picker access, arbitrary native MOD loading, or Java JAR compatibility until separately implemented and verified.
 
 Status on 2027-01-01: scope decision recorded only. No Debug or ModMenu pack has yet been implemented, imported, or tested in Minecraft.
+
+
+## Bedrock Script API capability check for first MOD pair — 2027-01-01
+
+Read official Microsoft Learn documentation during planning for Minecraft 1.26.71:
+- `@minecraft/server` documentation shows stable v2.10.0 shipped in Minecraft 1.26.50; v2.11.0 is shown in 1.26.70-era documentation. The exact API modules exposed by the user's 1.26.71 production iOS app still need in-game validation. Do not infer a supported module version solely from a nearby release note.
+- `@minecraft/server-ui` documentation shows stable v2.2.0 in Minecraft 1.26.50/1.26.70-era documentation. `ActionFormData`, `MessageFormData`, and `ModalFormData` provide player-facing modal forms.
+- `Player.onScreenDisplay.setActionBar()` can display text beneath the title and above the hotbar. This is a plausible first low-risk output channel for BeMod Debug, but it is not a full freely positioned F3 overlay.
+- Player/Entity APIs document location, dimension, rotation/view direction, and `getComponent("minecraft:health")` as potential data sources. Validate exact members and behavior against the target stable module version.
+- Official docs describe `world.beforeEvents.chatSend` as pre-release/cautionary. Do not use it as the final iOS toggle/menu input until exact-version support and world experiment requirements are checked.
+- Data-Driven UI (DDUI) documentation describes dynamic forms but the surfaced latest stable documentation includes later 1.27.0-beta-era API versions. Do not select DDUI for the 1.26.71 target without compatibility proof.
+
+Implementation implication:
+- The first debug rendering can likely be prototyped with the documented action bar.
+- The in-game ModMenu can likely be represented by a supported modal form once a reliable iOS-compatible trigger is established.
+- A permanent top-right native MOD button and persistent, fully custom overlay are not established by these Script API docs. Keep these as separate native-bridge goals, not claims about the pack prototype.
+- Next research/implementation task: identify a stable, non-conflicting player input trigger available in the target build (prefer a custom item interaction or supported event over pre-release chat hooks), then implement Debug visibility toggle and ModMenu opening through that trigger. Validate the precise 1.26.71 module dependencies before freezing the pack manifest.
+
+Sources consulted:
+- https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/screendisplay?view=minecraft-bedrock-stable
+- https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable
+- https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entity?view=minecraft-bedrock-stable
+- https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-stable
+- https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable
+- https://learn.microsoft.com/en-us/minecraft/creator/documents/scripting/intro-to-ddui?view=minecraft-bedrock-stable
+
+Status: documentation review only. No behavior pack code has been committed; no pack has been imported or tested in the user's Minecraft app.
