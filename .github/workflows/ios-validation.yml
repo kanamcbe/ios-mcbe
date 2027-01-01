@@ -1,0 +1,64 @@
+name: BeMod iOS validation
+
+on:
+  push:
+    branches:
+      - work/**
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-tests:
+    name: Swift package tests (macOS)
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Select Xcode toolchain
+        run: sudo xcode-select -s /Applications/Xcode.app
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+      - name: Run package tests
+        run: swift test
+
+  ios-arm64-compile:
+    name: iOS arm64 bootstrap compile check
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Select Xcode toolchain
+        run: sudo xcode-select -s /Applications/Xcode.app
+      - name: Build iOS arm64 dynamic product
+        run: |
+          SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+          swift build --configuration release \
+            --sdk "$SDK_PATH" \
+            --triple arm64-apple-ios16.0 \
+            --product BeModBootstrap
+      - name: Collect compile output
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          PRODUCT="$(find .build -type f -name 'libBeModBootstrap.dylib' -print -quit)"
+          if [ -z "$PRODUCT" ]; then
+            echo "Expected BeModBootstrap dynamic library was not produced." >&2
+            find .build -maxdepth 6 -type f | head -200
+            exit 1
+          fi
+          cp "$PRODUCT" artifacts/
+          file artifacts/libBeModBootstrap.dylib
+          xcrun lipo -info artifacts/libBeModBootstrap.dylib
+      - name: Upload iOS compile artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bemod-ios-arm64-compile-check
+          path: artifacts/libBeModBootstrap.dylib
+          if-no-files-found: error
+          retention-days: 7
