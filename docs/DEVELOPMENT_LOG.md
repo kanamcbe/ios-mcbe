@@ -56,3 +56,19 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
   inside the implementation repository instead, so it is versioned alongside code.
 - No local IPA bytes were available to this session; no IPA integration or signing
   was performed during this documentation step.
+
+
+## 2027-01-01 — Read-only inspection of user's Minecraft IPA
+
+- User confirmed the IPA in `~/Documents`: `Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa` (674M).
+- User ran a Python `zipfile` + `plistlib` read-only inspection in a-Shell.
+- Observed app bundle: `minecraftpe.app`; executable: `minecraftpe`; bundle ID:
+  `com.mojang.minecraftpe`; app version: `1.26.71`; minimum OS: `14.0`.
+- Observed embedded frameworks: `xsapi-c.framework`, `MinecraftSwift.framework`,
+  `PlayFabMultiplayerFramework_iOS.framework`, `Xal.framework`, and
+  `HttpClient.framework`.
+- No IPA bytes were uploaded to the assistant; no extraction, binary inspection,
+  modification, signing, repackaging, SideStore install, or device launch occurred.
+- Full exact command and output are preserved in `docs/PROJECT_MEMORY.md`.
+- Next: read-only inspection of framework metadata and Mach-O architecture/load
+  commands using tools available in a-Shell; preserve the original IPA.
