@@ -88,7 +88,7 @@ def parse_macho(data: bytes, label: str) -> dict:
             if cmdsize < 24:
                 raise PreflightError(f"{label}: short UUID command")
             raw_uuid = blob[8:24]
-            uuids.append(f"{raw_uuid[0:4][::-1].hex()}-{raw_uuid[4:6][::-1].hex()}-{raw_uuid[6:8][::-1].hex()}-{raw_uuid[8:10].hex()}-{raw_uuid[10:16].hex()}")
+            uuids.append(f"{raw_uuid[0:4].hex()}-{raw_uuid[4:6].hex()}-{raw_uuid[6:8].hex()}-{raw_uuid[8:10].hex()}-{raw_uuid[10:16].hex()}")
         elif base_cmd == LC_CODE_SIGNATURE:
             has_signature = True
         pos += cmdsize
