@@ -1,5 +1,9 @@
 name: BeMod iOS validation
 
+concurrency:
+  group: bemod-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
