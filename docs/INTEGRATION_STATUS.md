@@ -86,3 +86,42 @@ are still open work.
 - No code signing or SideStore install has been attempted.
 - No Minecraft process marker, callback, MOD lifecycle, or ModMenu has been
   verified.
+
+
+## 2027-01-01 — User-side inspection of the packaged iOS framework
+
+The Xcode-built artifact from the successful iOS validation workflow was downloaded
+and extracted by the user on iPhone, then copied to a-Shell. The following
+read-only checks were run by the user against
+`~/Documents/BeModBootstrap.framework`:
+
+- Bundle executable: `BeModBootstrap`; size 87,328 bytes.
+- Info.plist size: 758 bytes; bundle identifier
+  `ios-mcbe.BeModBootstrap`; minimum OS `16.0`.
+- Mach-O magic `0xfeedfacf` (64-bit little-endian Mach-O).
+- CPU type `0x0100000c` (ARM64); file type `6` (`MH_DYLIB`); 24 load commands.
+- `LC_ID_DYLIB`: `@rpath/BeModBootstrap.framework/BeModBootstrap`.
+- No `LC_RPATH` or `LC_CODE_SIGNATURE` command was printed by the user's
+  parser. The artifact was built with code signing disabled, so it is expected
+  to require signing as part of a legitimate host-app signing workflow.
+- Dylib dependencies observed: Foundation, libobjc.A.dylib, libSystem.B.dylib,
+  and libswiftCore.dylib.
+
+Evidence boundary: these are user-run structural inspections, not cryptographic
+signature validation or an iPhone runtime load test. The artifact's format and
+install name are consistent with an embedded framework, but the framework has
+not been embedded in Minecraft, signed with the host app, installed, or loaded
+in the Minecraft process.
+
+The active working branch remains `work/overlay-layout-hardening`; the
+successful CI framework build is commit `689e2e5d213881f61630acec8779a062005ede0d`.
+The original Minecraft IPA remains untouched.
+
+### Next gate
+
+Before changing any IPA bytes, build a **read-only integration preflight** that
+checks the exact target IPA identity, executable hash, existing framework
+layout/rpath, and the candidate framework metadata. It must reject mismatches
+and produce a report only. No Mach-O load-command patching or re-signing should
+be attempted until the SideStore signing/entitlement path and a recoverable
+working-copy workflow are established.
