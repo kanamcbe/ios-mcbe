@@ -437,3 +437,16 @@ The first category in `__DATA_CONST,__objc_catlist` was resolved read-only from 
 - Treat this as a utility category, not a discovered MOD API. It does not exclude other Minecraft-specific extension points.
 - Next investigation: resolve remaining categories and inspect concrete references/call sites for `ApplicationInit_Apple`, `getMinecraftGame`, `mCreateGame`, `onAppInit`, and `customExtensions`.
 - Overall state is unchanged: read-only static IPA analysis only; no BeMod loader/runtime build, IPA modification/sign/install/launch, confirmed callback, or MOD runtime test.
+
+
+## 2027-01-01 — First native BeMod bootstrap implementation
+
+- Added a separate Swift package target, `BeModBootstrap`, and exposed it as a dynamic library product.
+- Added two C-callable entry points: `BeModInitialize()` and `BeModGetStatus()`.
+- Initialization is process-local, idempotent, protected by `NSLock`, and emits an NSLog marker: `[BeMod] Initialized — bootstrap only; no Minecraft API connected`.
+- Added an XCTest that checks initialization, status reporting, and repeated-call behavior.
+- This is original BeMod bootstrap code. It does not inspect Minecraft state, install hooks, load MOD payloads, or establish a Minecraft call path.
+- Files: `Package.swift`, `Sources/BeModBootstrap/Bootstrap.swift`, `Tests/BeModBootstrapTests/BootstrapTests.swift`.
+- GitHub commits: source `4a89c52645d4c7341ef92c65ffc1d32935694ac9`; test `25d7c14fe297637e6f48f149870a0b720a82999d`; package wiring `ce527ab2b30c30c904481527246a7bd123cd39d1`.
+- Verification: each file was fetched back from the branch and content verified. GitHub Actions query returned no workflow runs for the package commit; no successful CI/build is claimed. No Apple-platform build, framework packaging, iPhone host-app load, IPA modification, Minecraft injection, installation, launch, or in-game callback has been performed.
+- Next: obtain a real Apple-platform build of the dynamic framework and load it from a controlled iOS host app; verify exported C symbols and the log marker before attempting Minecraft integration.
