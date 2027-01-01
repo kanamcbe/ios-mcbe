@@ -277,3 +277,25 @@ Interpretation:
 - No IPA extraction, mutation, binary patch, re-signing, repackaging, SideStore installation, or device launch occurred.
 
 Next: inspect app bundle resources/Info.plist for URL schemes, extensions, embedded provisioning/profile and signing metadata; consider public Objective-C runtime metadata/exported symbols only if a safe read-only route is available. Avoid patching Minecraft binary until a concrete supported hook is identified.
+
+## App Info.plist integration-point inspection — 2027-01-01
+
+User ran a read-only plist/IPA ZIP inspection on the original, untouched Minecraft 1.26.71 IPA.
+
+Observed:
+- `CFBundleURLTypes` has two URL registrations:
+  - `com.mojang.minecraftpe`: schemes `fb221094574568058` and `minecraft`.
+  - `com.mojang.minecraftpe.xal`: scheme `ms-xal-000000004c17c01a`.
+- `CFBundleDocumentTypes` registers Minecraft World (`com.mojang.minecraftpe.mcworld`), Resource Pack (`com.mojang.minecraftpe.mcpack`), World Template (`com.mojang.minecraftpe.mctemplate`), and Add-on (`com.mojang.minecraftpe.mcaddon`) as Viewer/Owner handlers.
+- No `com.apple.security.application-groups` key was present.
+- No Info.plist keys with `Extension` in their names were found.
+- No `embedded.mobileprovision` member was found in the IPA ZIP.
+- No `.appex/` or `.plugin/` bundle paths were found.
+
+Interpretation:
+- The app declares native document-import handling for existing Bedrock world/resource-pack/template/add-on file types. This is a possible route for supported Bedrock content, not evidence of a general BeMod plugin loader.
+- No app extension/plugin bundle or app-group entitlement key was found in this plist/ZIP scan.
+- Absence of embedded.mobileprovision in this archive does not establish whether the eventual installed/re-signed app will have a valid provisioning profile; SideStore signing behavior is a separate later validation.
+- No plugin entry point, code injection mechanism, or BeMod integration point has been established.
+
+No IPA modification, extraction, signing, packaging, installation, or device launch occurred. Next focused read-only check: scan the main executable's printable strings for a small set of dynamic-loading/plugin-related symbols/terms (`dlopen`, `dlsym`, `NSBundle`, `loadAndReturnError`, `plugin`, `mod`) as a clue only; strings are not proof of executable call paths.
