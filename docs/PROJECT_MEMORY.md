@@ -121,3 +121,32 @@ For every milestone, record:
 - unresolved blockers and next action.
 
 Never use the word "complete" for a stage unless its stated acceptance checks passed.
+
+
+## Verified IPA inspection — 2027-01-01
+
+User ran a read-only Python ZIP/Info.plist inspection in a-Shell from `~/Documents`.
+Exact command used:
+
+```sh
+python3 -c 'import zipfile,plistlib; p="Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"; z=zipfile.ZipFile(p); apps=sorted({n.split("/")[1] for n in z.namelist() if n.startswith("Payload/") and len(n.split("/"))>2 and n.split("/")[1].endswith(".app")}); print("APP BUNDLES:",apps); [(lambda d: print("\nAPP:",a,"\nExecutable:",d.get("CFBundleExecutable"),"\nBundle ID:",d.get("CFBundleIdentifier"),"\nVersion:",d.get("CFBundleShortVersionString"),"\nMinimum OS:",d.get("MinimumOSVersion"),"\nFrameworks:",[n for n in z.namelist() if n.startswith("Payload/"+a+"/Frameworks/") and n.count("/")==4][:40]))(plistlib.loads(z.read("Payload/"+a+"/Info.plist"))) for a in apps]'
+```
+
+Exact observed output:
+- App bundle: `minecraftpe.app`
+- Executable: `minecraftpe`
+- Bundle ID: `com.mojang.minecraftpe`
+- Version: `1.26.71`
+- Minimum OS: `14.0`
+- Framework binaries/Info.plists observed:
+  - `Payload/minecraftpe.app/Frameworks/xsapi-c.framework/`
+  - `Payload/minecraftpe.app/Frameworks/MinecraftSwift.framework/`
+  - `Payload/minecraftpe.app/Frameworks/PlayFabMultiplayerFramework_iOS.framework/`
+  - `Payload/minecraftpe.app/Frameworks/Xal.framework/`
+  - `Payload/minecraftpe.app/Frameworks/HttpClient.framework/`
+  Each listed framework had its main binary and Info.plist in the ZIP listing.
+- IPA file size previously observed in `ls -lh`: 674M.
+- This inspection only read ZIP entries and Info.plist. No extraction, modification, signature inspection, binary architecture inspection, injection, packaging, or installation was performed.
+- Original IPA remains the untouched source file in `~/Documents`.
+
+Next inspection should remain read-only: enumerate all app-bundle paths, inspect framework Info.plists and executable Mach-O architectures/load commands if tooling permits, and inspect existing embedded dynamic libraries. Do not assume a framework can be loaded merely because it is present. Confirm iOS signing and loader constraints before selecting an integration design.
