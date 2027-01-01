@@ -22,7 +22,8 @@
 ### Verification status
 - GitHub branch creation: successful.
 - GitHub file writes: successful.
-- Swift build / XCTest: **not yet run**; CI result is pending.
+- Local Swift 6.2.1 / Linux validation: **passed**; the manifest model and five XCTest cases fetched from this branch were recreated in an isolated Swift package and `swift test` completed with 5 tests, 0 failures. This validates the current core logic, but is not an Apple-platform build.
+- GitHub Actions: two attempts ended `cancelled` before exposing any step logs; the workflow is active, but no CI pass is claimed.
 - IPA integration: not run.
 - iPhone installation / startup: not run.
 - In-game behavior: not tested.
@@ -33,5 +34,4 @@ Java, Bedrock add-on, or other payload runtime is implemented by this milestone.
 The architecture document records why those formats need separate adapters.
 
 ### Next step
-Wait for the CI workflow result and fix any compile/test failure before starting archive
-import. Keep the next implementation limited to safe archive inspection and staging.
+Investigate why GitHub Actions is cancelling before steps become visible. In parallel, implement safe MOD archive inspection and staging as the next isolated core milestone; do not claim IPA or iPhone validation.
