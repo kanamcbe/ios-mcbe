@@ -182,3 +182,23 @@ User checked for Mach-O inspection tools:
 - Python check `importlib.util.find_spec('lief')` returned `False`; Python package `lief` is not installed.
 - IPA remains unmodified.
 - Next inspection approach: use Python standard library to inspect Mach-O 64-bit headers and load commands directly from ZIP entries, avoiding package installation. If needed, use `shutil.which` in Python to check whether `otool` / `llvm-objdump` / `file` are on PATH.
+
+
+## Mach-O header quick check — 2027-01-01
+
+User ran this one-line Python command in a-Shell:
+```sh
+python3 -c 'import zipfile,struct,shutil; z=zipfile.ZipFile("Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"); p="Payload/minecraftpe.app/minecraftpe"; b=z.read(p); h=struct.unpack_from("<IIIIIIII",b); print("=== MINECRAFT MACH-O ==="); print("CPU:",hex(h[1]),"Type:",h[3],"Load commands:",h[4]); print("=== AVAILABLE TOOLS ==="); [print(x,shutil.which(x)) for x in ("otool","llvm-objdump","file")]; print("=== IPA SIZE ===",len(b))'
+```
+
+Exact observed output:
+- CPU field: `0x100000c` = ARM64 CPU type.
+- Mach-O file type: `2` = MH_EXECUTE (main executable).
+- Number of load commands: `52`.
+- `shutil.which` returned `None` for `otool`, `llvm-objdump`, and `file` (not found on PATH).
+- Main executable byte length: `312005344`.
+- This header check was for the main app executable only. Framework architectures and dependencies have not yet been parsed.
+- The prior four-byte magic for main app and framework executables was `cffaedfe`.
+- IPA remains untouched; no extraction, modification, signing, repackaging, install, or launch was performed.
+
+Next: parse the main executable's 52 Mach-O load commands from the ZIP with a compact one-line Python command, then repeat for embedded frameworks if needed.
