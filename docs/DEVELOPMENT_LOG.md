@@ -346,3 +346,17 @@ Read-only analysis continued in the user's a-Shell against the original IPA. No 
 ### Verification boundary
 
 This remains static, read-only IPA inspection performed by the user in a-Shell. No BeMod loader or runtime was built; no IPA was modified, re-signed, installed, or launched; no Minecraft callback, MOD loading, or in-game behavior has been tested.
+
+## 2027-01-01 — Objective-C category resolution: BedrockExtensions is NSData helper
+
+Further read-only analysis of the user's Minecraft 1.26.71 main executable resolved the first Objective-C category entry:
+
+- `__objc_catlist` contains 10 category pointers. Category index 0 is `BedrockExtensions` at file offset `0x12118318`.
+- The category's `class` field is a chained bind pointer with import ordinal `0x14db` (5339). Resolving import 5339 in the chained-fixups import table yielded `_OBJC_CLASS_$_NSData`.
+- Therefore `BedrockExtensions` is an Objective-C category on Foundation's `NSData`, not an independent Minecraft class or protocol.
+- Its instance method list begins at file offset `0xfbd7b18`; header `entsizeAndFlags=0x8000000c`, count 1, indicating one 12-byte relative method entry.
+- The method type encoding is `@16@0:8`; selector reference resolves to `toHexadecimalUTF8String`. The relative IMP resolves to file offset `0x157b0`.
+- The 96 bytes at `0x157b0` are ARM64 instruction-looking bytes. No disassembly or semantic analysis has yet been performed; do not claim the method's exact implementation behavior.
+- Interpretation: this particular category appears to be a data/string conversion helper, not evidence of a Bedrock MOD registration API. This does not rule out other internal extension points.
+- Next: inspect the remaining Objective-C categories and targeted Minecraft-specific selectors/classes, prioritizing `ApplicationInit_Apple`, `getMinecraftGame`, `mCreateGame`, `onAppInit`, and `customExtensions`. Resolve references and call sites rather than relying on strings alone.
+- State remains static analysis only. No BeMod loader/runtime has been built; no IPA modified, signed, installed, or launched; no game callback or MOD loading verified.
