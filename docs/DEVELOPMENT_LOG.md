@@ -383,3 +383,15 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - This is a platform-independent navigation model only. It does not draw buttons in Minecraft, intercept touch input, enumerate real loaded modules, or display runtime state. A Minecraft UI/render/input adapter remains required.
 - Source and tests were committed to `work/initial-foundation`; GitHub Actions execution and test results have not yet been checked.
 - Next: add the Minecraft-side UI adapter only after the in-process bridge and rendering/input path are established; connect the Mods page to actual runtime state rather than placeholder data.
+
+
+## 2027-01-01 — Initial BeMod Settings model
+
+- Added `Sources/BeModCore/BeModSettings.swift` with three Settings sections: General, Interface, and Diagnostics.
+- General preferences: show the BeMod menu shortcut (default on) and reopen the last BeMod page (default off).
+- Interface preference: BeMod menu scale (Small/Medium/Large; default Medium). This is explicitly a BeMod menu presentation preference, not a Minecraft render-scale control.
+- Diagnostics preferences: BeMod log verbosity (Errors/Info/Debug; default Info) and save diagnostic log (default on).
+- Added Codable round-trip and default-value tests in `Tests/BeModCoreTests/BeModSettingsTests.swift`.
+- These are data-model defaults only. Settings are not yet persisted, bound to live controls, or connected to Minecraft. No setting changes Minecraft graphics, gameplay, network behavior, or MOD permissions.
+- Files were committed and fetched back from GitHub for source-level verification. CI/test execution has not yet been verified.
+- Next: implement the Settings page UI adapter and persistence after the in-game menu rendering/input bridge is established.
