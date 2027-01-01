@@ -422,3 +422,18 @@ All findings below are read-only observations from the user's original Minecraft
 - A prior keyword scan returned 1,889 text/code candidates and 488 data candidates, but its broad data address interval was incorrect. Do not rely on the data classification or its count.
 - Next: parse the segment-2 page-start and multi-start encoding correctly for `DYLD_CHAINED_PTR_64`; then resolve `__objc_classlist`, identify the class structure for `BedrockExtensions`, and inspect its method list. Keep this read-only.
 - State remains static analysis only: no BeMod loader/runtime build, no IPA modification/re-sign/install/launch, no verified game callback, no MOD load, and no in-game test.
+
+## 2027-01-01 — Latest Objective-C category finding
+
+The first category in `__DATA_CONST,__objc_catlist` was resolved read-only from the original Minecraft 1.26.71 IPA:
+
+- Category name: `BedrockExtensions`.
+- Category structure file offset: `0x12118318`.
+- Its `class` field is a chained bind pointer with import ordinal 5339 (`0x14db)); chained-fixups import resolution identifies `_OBJC_CLASS_$_NSData`.
+- Thus `BedrockExtensions` is an Objective-C category on Foundation `NSData`, not a standalone Minecraft class or registered protocol.
+- Instance method list at file offset `0xfbd7b18`: `entsizeAndFlags=0x8000000c`, count 1, relative 12-byte entry.
+- Type encoding: `@16@0:8`; selector: `toHexadecimalUTF8String`; relative IMP file offset: `0x157b0`.
+- Bytes at the IMP location look like ARM64 instructions, but no disassembly/behavior proof has been performed.
+- Treat this as a utility category, not a discovered MOD API. It does not exclude other Minecraft-specific extension points.
+- Next investigation: resolve remaining categories and inspect concrete references/call sites for `ApplicationInit_Apple`, `getMinecraftGame`, `mCreateGame`, `onAppInit`, and `customExtensions`.
+- Overall state is unchanged: read-only static IPA analysis only; no BeMod loader/runtime build, IPA modification/sign/install/launch, confirmed callback, or MOD runtime test.
