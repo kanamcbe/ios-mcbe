@@ -17,10 +17,10 @@ def command(cmd, payload=b""):
 def make_macho(cpu=PREFLIGHT.CPU_TYPE_ARM64, filetype=PREFLIGHT.MH_DYLIB):
     uuid = bytes.fromhex("2420a3688c38342dbb2973dddf3b0d73")
     uuid_cmd = command(0x1B, uuid)
-    name = b"@rpath/BeModBootstrap.framework/BeModBootstrap\\0"
+    name = b"@rpath/BeModBootstrap.framework/BeModBootstrap\0"
     dylib_payload = struct.pack("<IIII", 24, 0x10000, 0x10000, 0x10000) + name
     id_cmd = command(PREFLIGHT.LC_ID_DYLIB, dylib_payload)
-    path = b"@executable_path/Frameworks\\0"
+    path = b"@executable_path/Frameworks\0"
     rpath_cmd = command(PREFLIGHT.LC_RPATH, struct.pack("<I", 12) + path)
     build_cmd = command(
         PREFLIGHT.LC_BUILD_VERSION,
