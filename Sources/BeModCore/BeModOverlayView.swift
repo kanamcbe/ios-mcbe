@@ -28,7 +28,7 @@ public final class BeModOverlayView: UIView {
         configureButton(modsButton, title: "Mods", accessibilityLabel: "Open Mods")
         configureButton(settingsButton, title: "Settings", accessibilityLabel: "Open Settings")
         configureButton(toggleButton, title: "Be", accessibilityLabel: "Toggle BeMod menu")
-        panelView = BeModMenuPanelView(onClose: { [weak self] in
+        panelView = BeModMenuPanelView(store: settingsStore, onClose: { [weak self] in
             self?.panelView.isHidden = true
         }, onSettingsChanged: { [weak self] settings in
             guard let self else { return }
@@ -62,7 +62,10 @@ public final class BeModOverlayView: UIView {
     /// return false so UIKit can deliver the touch to Minecraft underneath.
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if !panelView.isHidden && panelView.frame.contains(point) { return true }
-        return currentLayout?.hitTest(point) != nil
+        if !toggleButton.isHidden && toggleButton.frame.contains(point) { return true }
+        if !modsButton.isHidden && modsButton.frame.contains(point) { return true }
+        if !settingsButton.isHidden && settingsButton.frame.contains(point) { return true }
+        return false
     }
 
     public override func layoutSubviews() {
