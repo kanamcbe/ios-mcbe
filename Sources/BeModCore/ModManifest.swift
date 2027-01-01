@@ -30,6 +30,16 @@ public struct ModManifest: Codable, Equatable, Sendable {
         self.entrypoint = entrypoint
     }
 
+    /// Decodes JSON and rejects manifests that fail the package safety checks.
+    public static func decodeValidated(from data: Data) throws -> Self {
+        let manifest = try JSONDecoder().decode(Self.self, from: data)
+        let errors = manifest.validationErrors()
+        guard errors.isEmpty else {
+            throw ManifestDecodingError.validationFailed(errors)
+        }
+        return manifest
+    }
+
     public func validationErrors() -> [ManifestValidationError] {
         var errors: [ManifestValidationError] = []
 
@@ -95,4 +105,8 @@ public enum ManifestValidationError: Error, Equatable, Sendable {
     case invalidVersion
     case invalidAPIVersion
     case unsafeEntrypoint
+}
+
+public enum ManifestDecodingError: Error, Equatable, Sendable {
+    case validationFailed([ManifestValidationError])
 }
