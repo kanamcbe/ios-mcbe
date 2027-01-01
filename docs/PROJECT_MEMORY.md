@@ -332,3 +332,16 @@ Sources consulted:
 - https://learn.microsoft.com/en-us/minecraft/creator/documents/scripting/intro-to-ddui?view=minecraft-bedrock-stable
 
 Status: documentation review only. No behavior pack code has been committed; no pack has been imported or tested in the user's Minecraft app.
+
+
+## Input-trigger research update — 2027-01-01
+
+A targeted official-docs check found a promising stable event for an in-game controller item:
+- Stable `world.afterEvents.itemUse` fires when a player successfully uses an item. This is preferable to relying on the pre-release/cautionary chat-send event.
+- The first prototype can use a dedicated BeMod controller item and branch on its item type: one interaction toggles Debug visibility, another opens the ModMenu. The exact custom-item definition and event payload must still be checked against the chosen stable API version, and this interaction must be tested on iOS touch controls.
+- The current `@minecraft/server` documentation lists stable 2.11.0 as available by Minecraft 1.26.60; 1.26.71 is newer, so 2.11.0 is a reasonable candidate for the prototype, but production iOS acceptance still requires an in-game pack load test.
+- The docs also show stable item-use events and item-use-on/place events. We should avoid hijacking ordinary items; use a dedicated controller item for the proof of concept.
+
+Source: https://learn.microsoft.com/minecraft/creator/scriptapi/minecraft/server/worldafterevents?view=minecraft-bedrock-stable and https://learn.microsoft.com/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable
+
+Status: input route narrowed to a dedicated controller item + stable itemUse event; no code or pack has yet been implemented or tested. Next: inspect the event payload and custom-item requirements, then create the smallest Debug/ModMenu behavior-pack prototype.
