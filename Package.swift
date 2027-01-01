@@ -8,10 +8,13 @@ let package = Package(
         .macOS(.v13)
     ],
     products: [
-        .library(name: "BeModCore", targets: ["BeModCore"])
+        .library(name: "BeModCore", targets: ["BeModCore"]),
+        .library(name: "BeModBootstrap", type: .dynamic, targets: ["BeModBootstrap"])
     ],
     targets: [
         .target(name: "BeModCore"),
-        .testTarget(name: "BeModCoreTests", dependencies: ["BeModCore"])
+        .target(name: "BeModBootstrap"),
+        .testTarget(name: "BeModCoreTests", dependencies: ["BeModCore"]),
+        .testTarget(name: "BeModBootstrapTests", dependencies: ["BeModBootstrap"])
     ]
 )
