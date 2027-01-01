@@ -173,3 +173,12 @@ Observed:
 - No framework was added or modified. No extraction, repackaging, signing, installation, or launch occurred.
 
 Next: if a-Shell has a usable Mach-O inspection tool/library, inspect architectures, LC_BUILD_VERSION/LC_VERSION_MIN_IPHONEOS, LC_LOAD_DYLIB, LC_RPATH, and signature presence. Do not infer arm64 from the four-byte magic alone.
+
+
+## a-Shell tool availability check — 2027-01-01
+
+User checked for Mach-O inspection tools:
+- `which otool`, `which llvm-objdump`, and `which file` were attempted, but a-Shell returned `which: command not found` for each. This means the `which` command itself is unavailable; it does not conclusively prove the target tools are absent.
+- Python check `importlib.util.find_spec('lief')` returned `False`; Python package `lief` is not installed.
+- IPA remains unmodified.
+- Next inspection approach: use Python standard library to inspect Mach-O 64-bit headers and load commands directly from ZIP entries, avoiding package installation. If needed, use `shutil.which` in Python to check whether `otool` / `llvm-objdump` / `file` are on PATH.
