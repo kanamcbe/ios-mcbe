@@ -16,6 +16,8 @@ public struct BeModOverlayInsets: Equatable, Sendable {
 }
 
 /// Geometry for the floating overlay. Coordinates are in points, not pixels.
+/// All visible controls are clamped to the safe viewport, including compact
+/// landscape and unusually small host views.
 public struct BeModOverlayLayout: Equatable, Sendable {
     public let modsFrame: CGRect?
     public let settingsFrame: CGRect?
@@ -27,31 +29,51 @@ public struct BeModOverlayLayout: Equatable, Sendable {
         scale: BeModMenuScale = .medium,
         isExpanded: Bool
     ) {
-        let diameter: CGFloat
+        let width = max(0, viewport.width)
+        let height = max(0, viewport.height)
+
+        let safeLeft = min(max(0, CGFloat(safeInsets.left)), width)
+        let safeRight = max(safeLeft, width - max(0, CGFloat(safeInsets.right)))
+        let safeTop = min(max(0, CGFloat(safeInsets.top)), height)
+        let safeBottom = max(safeTop, height - max(0, CGFloat(safeInsets.bottom)))
+        let availableWidth = max(0, safeRight - safeLeft)
+        let availableHeight = max(0, safeBottom - safeTop)
+
+        let preferredDiameter: CGFloat
         switch scale {
-        case .small: diameter = 44
-        case .medium: diameter = 48
-        case .large: diameter = 56
+        case .small: preferredDiameter = 44
+        case .medium: preferredDiameter = 48
+        case .large: preferredDiameter = 56
         }
 
-        let margin: CGFloat = 12
-        let spacing: CGFloat = 8
-        let rightEdge = max(0, viewport.width - CGFloat(safeInsets.right) - margin)
-        let top = min(max(CGFloat(safeInsets.top) + margin, 0), max(0, viewport.height - diameter))
-        let bottom = max(0, viewport.height - CGFloat(safeInsets.bottom) - margin - diameter)
-
-        toggleFrame = CGRect(
-            x: max(0, rightEdge - diameter),
-            y: bottom,
-            width: diameter,
-            height: diameter
-        )
+        let margin = min(12, availableWidth / 10, availableHeight / 10)
+        let spacing = min(8, availableWidth / 20)
+        let diameter: CGFloat
 
         if isExpanded {
-            let settingsX = max(0, rightEdge - diameter)
-            let modsX = max(0, settingsX - diameter - spacing)
-            settingsFrame = CGRect(x: settingsX, y: top, width: diameter, height: diameter)
-            modsFrame = CGRect(x: modsX, y: top, width: diameter, height: diameter)
+            // Two top-row shortcuts and the bottom toggle must all fit without
+            // overlapping, even when the host view is short or narrow.
+            let horizontalLimit = max(0, (availableWidth - (2 * margin) - spacing) / 2)
+            let verticalLimit = max(0, (availableHeight - (2 * margin)) / 2)
+            diameter = min(preferredDiameter, horizontalLimit, verticalLimit)
+        } else {
+            diameter = min(
+                preferredDiameter,
+                max(0, availableWidth - (2 * margin)),
+                max(0, availableHeight - (2 * margin))
+            )
+        }
+
+        let toggleX = safeRight - margin - diameter
+        let toggleY = safeBottom - margin - diameter
+        toggleFrame = CGRect(x: toggleX, y: toggleY, width: diameter, height: diameter)
+
+        if isExpanded {
+            let settingsX = safeRight - margin - diameter
+            let modsX = settingsX - spacing - diameter
+            let shortcutsY = safeTop + margin
+            settingsFrame = CGRect(x: settingsX, y: shortcutsY, width: diameter, height: diameter)
+            modsFrame = CGRect(x: modsX, y: shortcutsY, width: diameter, height: diameter)
         } else {
             modsFrame = nil
             settingsFrame = nil
