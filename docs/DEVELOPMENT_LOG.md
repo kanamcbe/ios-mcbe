@@ -297,3 +297,52 @@ Next exact step: read-only inspect the user's IPA main executable for encryption
 Sources: Apple bundle placement (https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle); Apple Platform Security (https://support.apple.com/guide/security-pdf/app-code-signing-process-sec7c917bf14/web); SideStore (https://git.sidestore.io/SideStore/SideStore); SideSign (https://github.com/SideStore/SideSign); OWASP non-jailbroken analysis (https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/); OWASP IPA injection (https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0091/).
 
 Status: research only; no build, patch, signing, installation, launch, or device runtime test.
+
+
+## 2027-01-01 — Minecraft 1.26.71 Objective-C metadata and chained-fixups investigation
+
+Read-only analysis continued in the user's a-Shell against the original IPA. No executable or IPA bytes were changed.
+
+### Objective-C class names and selector strings
+
+- Extracted 246 NUL-delimited strings from the main executable's `__objc_classname` section.
+- Relevant names include `BedrockExtensions`, `ApplicationInit_Apple`, `minecraftpeViewControllerImpl`, `minecraftpeAppDelegate`, `GameControllerHandler_apple`, and `KeyboardAndMouseHandler_apple`.
+- Scanned `__objc_methname` strings; 297 strings matched broad terms such as bedrock, extension, init, game, minecraft, load, plugin, or mod.
+- Interesting strings include `getMinecraftGame`, `mCreateGame`, `onAppInit`, `mApplicationInit`, `customExtensions`, `getCustomExtensions`, and `hasCustomExtensions`.
+- These are string-table clues only. The scan includes method names, ivar/property names, and unrelated SDK strings. It does not prove that `BedrockExtensions` is a public MOD API or that any method is safely callable from an injected module.
+- Exact class-name occurrence scan found `BedrockExtensions` once, at file offset `0x10e662c5`, within `__objc_classname`.
+
+### Objective-C class list
+
+- Parsed the main executable's `LC_SEGMENT_64` section metadata.
+- `__DATA_CONST,__objc_classlist`: VM address `0x112116918`, size `0x570` (1,392 bytes), file offset `0x12116918`.
+- The section contains 174 64-bit entries by size. Raw first 96 bytes were captured; values are not yet resolved to class structures because dyld chained fixups must be applied correctly.
+- Do not treat raw classlist words as direct file offsets or ordinary pointers.
+
+### Main executable chained fixups
+
+- `LC_DYLD_CHAINED_FIXUPS`: file offset `0x122c4000`, size 699,328 bytes.
+- Fixups header reports 5 segment-start entries.
+- Segment 2: pointer format 2 (`DYLD_CHAINED_PTR_64`), page size 16,384, segment offset `0x11994000`, page count 481.
+- Segment 3: pointer format 2, page size 16,384, segment offset `0x12118000`, page count 107.
+- Segment 2 page-start array was read. First 40 raw 16-bit values:
+  `[0,0,0,0,0,0,0,0,0,8,0,8,0,8,16,0,0,16,0,0,0,16,0,0,0,16,8,0,0,65535,65535,65535,65535,65535,65535,15320,0,0,280,0]`.
+- **Correction to the diagnostic output label:** the value printed as "page extras count" (481) was read from offset +20, which is the `page_count` field, not a separate extras count. The page-start array begins at offset +22. The raw values have not yet been fully interpreted; values 0xffff are consistent with the chained-starts NONE sentinel, but multi-start entries and chain traversal still need format-correct parsing.
+- Pointer decoding is not yet complete. No Objective-C class structure or method list has been successfully resolved from these raw values.
+
+### Tooling checkpoint
+
+- Neither `c++filt` nor `llvm-cxxfilt` is available in the user's a-Shell PATH.
+- Python modules `cxxfilt` and `itanium_demangler` are also absent. No packages were installed.
+- A symbol-range scan reported 1,889 text/code candidates and 488 data candidates using the then-current address filters. The code range matched only unrelated WebM parser names for the selected engine keywords. The data range in that command used an incorrect broad interval and must not be treated as a validated data classification.
+- The export-trie parser previously found 3,689 unique names, matching the reported defined-symbol count, but exact equivalence with the symbol table has not yet been proven.
+
+### Current interpretation and next step
+
+- `BedrockExtensions` and the nearby initialization/game-related names are useful leads, not proof of a native MOD interface.
+- Next: correctly decode segment 2's chained-starts page-start and multi-start representation according to `DYLD_CHAINED_PTR_64`, then resolve classlist pointers and inspect the `BedrockExtensions` class_ro/class_rw metadata and method list. Keep all steps read-only and validate address conversions before dereferencing.
+- Do not infer a callable hook or patch the IPA from names alone.
+
+### Verification boundary
+
+This remains static, read-only IPA inspection performed by the user in a-Shell. No BeMod loader or runtime was built; no IPA was modified, re-signed, installed, or launched; no Minecraft callback, MOD loading, or in-game behavior has been tested.
