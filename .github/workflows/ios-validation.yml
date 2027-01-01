@@ -15,8 +15,19 @@ permissions:
   contents: read
 
 jobs:
-  package-tests:
-    name: Swift package tests (macOS)
+  python-validation:
+    name: Read-only IPA preflight tests (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate read-only IPA preflight script syntax
+        run: python3 -m py_compile scripts/ipa-integration-preflight.py
+      - name: Test read-only Mach-O preflight parser
+        run: python3 -m unittest discover -s tests -p 'test_ipa_integration_preflight.py' -v
+
+  ios-validation:
+    name: Swift tests and iOS arm64 framework (macOS)
     runs-on: macos-15
     steps:
       - name: Check out source
@@ -29,19 +40,6 @@ jobs:
           xcodebuild -version
       - name: Run package tests
         run: swift test
-      - name: Validate read-only IPA preflight script syntax
-        run: python3 -m py_compile scripts/ipa-integration-preflight.py
-      - name: Test read-only Mach-O preflight parser
-        run: python3 -m unittest discover -s tests -p 'test_ipa_integration_preflight.py' -v
-
-  ios-framework:
-    name: Package and inspect iOS arm64 framework
-    runs-on: macos-15
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Select Xcode toolchain
-        run: sudo xcode-select -s /Applications/Xcode.app
       - name: Build and package framework
         run: bash scripts/build-ios-framework.sh artifacts
       - name: Archive framework
