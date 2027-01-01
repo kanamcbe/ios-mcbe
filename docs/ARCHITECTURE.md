@@ -1,89 +1,108 @@
 # BeMod architecture and staged plan
 
-## Product target
+## Product definition
 
-Integrate a BeMod manager into the Minecraft Bedrock iOS application so users can
-import and manage supported extensions from the iOS Files app. The intended UI has
-a settings entry and a MOD entry inside Minecraft, with a dedicated manager screen.
+BeMod is intended to add a genuine MOD framework to Minecraft Bedrock on iOS. It is **not merely a resource-pack, behavior-pack, or Add-On manager**.
 
-This is a target, not a claim that the current repository already integrates with
-Minecraft.
+The core product consists of:
+- a Minecraft-side integration shim / loader;
+- a stable BeMod host API and runtime;
+- real MOD lifecycle and capability management;
+- an in-game ModMenu that reports actual runtime state;
+- a separate companion workflow only where useful for package creation/import/configuration.
+
+Required future MOD examples include BeMod Debug, BeMod Optimization, and BeMod Voice Chat. BeMod Voice Chat must ultimately interoperate bidirectionally with existing Java Simple Voice Chat users. Java JAR execution/compatibility remains a separate runtime project; it must not be conflated with native Bedrock MODs.
+
+Add-Ons, resource packs, behavior packs and Script API may be supported as separate formats or used for narrow experiments. They do not, by themselves, satisfy the native MOD framework goal.
+
+This is a product target, not a claim that the current repository or Minecraft IPA already implements it.
+
+## Current feasibility decision
+
+The leading hypothesis is a Minecraft-bundled integration host: Minecraft must explicitly call a version-pinned BeMod shim inside its own process. A separate sandboxed app cannot simply attach to stock Minecraft's memory or inject arbitrary native code.
+
+An embedded interpreted runtime (for example WASM) may be safer for user-supplied modules than downloading native dylibs, but it still needs the Minecraft-side bridge and a deliberately limited host API. Native modules remain unproven and must not be treated as loadable merely because their package is recognized.
+
+See [iOS Native MOD Feasibility Research](IOS_NATIVE_MOD_FEASIBILITY.md) for the full assessment, constraints, open questions and proof plan.
 
 ## Non-negotiable platform constraints
 
-1. iOS app sandboxing and code-signing rules apply. Installing an IPA with SideStore
-   does not grant arbitrary process injection or unrestricted dynamic code loading.
-2. A package being recognized or imported does not mean its payload is executable.
-3. Bedrock add-ons, resource packs, behavior packs, WASM modules, native iOS code,
-   and Java Edition mods are different formats and need distinct adapters/runtimes.
-4. Java Edition mods such as Simple Voice Chat cannot be treated as Bedrock mods.
-   Any compatibility bridge requires a separately designed and tested protocol,
-   audio, identity, and game-state integration.
-5. Minecraft private APIs and binary layouts must be version-pinned and supported
-   by concrete evidence. Unknown or mismatched adapters must fail closed.
+1. iOS sandboxing and mandatory code signing apply. SideStore does not grant arbitrary process injection, private entitlements, or unrestricted dynamic code loading.
+2. Adding a framework to an IPA does not make Minecraft call it. A concrete call path / loader must be proven.
+3. App containers are isolated. Do not assume BeMod can read Minecraft's private files or memory. App Groups require matching entitlements and a common developer-team configuration; do not assume they can be added to the stock Minecraft app.
+4. A package being imported, validated, installed or enabled does not mean its payload is loaded or running.
+5. Bedrock Add-Ons, Script API, WASM modules, native iOS modules and Java Edition mods are distinct payload/runtime types with separate adapters.
+6. Minecraft private APIs and binary layouts must be version-pinned and backed by evidence. Unknown or mismatched adapters must fail closed.
+7. No IPA modification, signing, installation, launch, or in-game success may be claimed without evidence for that exact stage.
 
 ## Architecture boundaries
 
-- **Package contract**: parse and validate metadata without executing payloads.
-- **Import/storage**: safely inspect archives, reject traversal and unsafe entries,
-  stage extraction, and atomically install validated packages.
-- **Runtime adapters**: one adapter per supported payload type. No adapter is
-  considered supported until it has executable tests and a real integration test.
-- **Game adapter**: version-specific bridge to Minecraft. Must expose only verified
-  capabilities and must not fabricate player/world telemetry.
-- **In-game UI**: manager overlay and import flow, isolated from payload execution.
-- **Diagnostics**: explicit compatibility state, logs, and failure reasons.
+- **Minecraft integration shim:** in-process, version-specific boundary; exposes only verified events/state and owns thread/lifetime rules.
+- **BeMod host/runtime:** module discovery, manifest validation, dependency resolution, capability permissions, lifecycle, settings, logging and failure reporting.
+- **Module contract:** explicit API/runtime version, supported Minecraft versions, entry point, hash, declared capabilities, dependencies and settings schema.
+- **Runtime adapters:** one adapter per payload/runtime type. A type is not supported until executable tests and real integration tests pass.
+- **Storage/import:** safe archive inspection, controlled extraction, atomic install and app-owned storage. Companion-to-Minecraft transfer must use a verified user-mediated or explicitly entitled mechanism.
+- **ModMenu:** displays actual runtime state; never labels imported-but-not-running modules as loaded.
+- **Diagnostics:** distinguish discovered, validated, installed, enabled, loaded, running, failed and blocked states with actionable reasons.
+
+## Module lifecycle and safety
+
+- Enable means user intent; loaded means the runtime instantiated the module; running means callbacks are active.
+- Interpreted modules may be stopped by gating callbacks and releasing host-owned resources when the runtime supports safe teardown.
+- Native hooks/resources may not be safely unloadable. For native modules, cooperative disable and Minecraft restart may be required; do not promise hot-unload without proof.
+- Apply capability permissions, resource/time budgets where supported, dependency checks, version checks and fail-closed behavior.
+- In-process native faults can still crash Minecraft. A manifest is not a security sandbox.
 
 ## Milestones
 
 ### M0 — Repository foundation
-- Swift package and unit-test target.
-- Manifest model and deterministic validation.
-- Development log and architecture boundaries.
+- Swift package, manifest model, deterministic validation, ZIP inspection and CI workflow.
 
-Acceptance: `swift test` passes in CI.
+Acceptance: tests pass and CI status is verified.
 
-### M1 — Safe package import
-- Archive preflight, path traversal rejection, size/count limits.
-- Staging directory and atomic install.
-- Tests for malformed archives and rollback.
+### M1 — Native integration feasibility
+- Complete read-only IPA inventory and platform research.
+- Identify a concrete Minecraft call path or record a no-go for the candidate.
+- Establish a safe test-copy packaging/signing/launch procedure before patching.
 
-Acceptance: malicious and malformed fixtures are rejected without modifying the
-installed package directory.
+Acceptance: evidence-backed integration proposal; original IPA remains untouched.
 
-### M2 — Manager data model and UI
-- Installed package listing, enable/disable state, removal.
-- Import entry point compatible with the iOS document picker.
-- No execution of unsupported payloads.
+### M2 — Minimal embedded-host proof
+- Build a harmless host component and prove it can be called from a controlled host.
+- Only then test the exact Minecraft build integration.
+- Verify nested signing and launch.
 
-Acceptance: import/manage flow works in a test host before Minecraft integration.
+Acceptance: modified test app launches and invokes the host. This is not yet MOD loading.
 
-### M3 — Minecraft integration proof
-- Identify the exact Minecraft build and app structure.
-- Prove a minimal, non-destructive in-game entry point.
-- Add version-specific adapter evidence and a repeatable IPA integration procedure.
+### M3 — Game bridge proof
+- Expose one harmless, verified game event or read-only value.
+- Verify thread, object lifetime and version assumptions.
 
-Acceptance: user confirms the modified IPA launches and the in-game manager opens.
-No claim of success before that device test.
+Acceptance: repeatable in-game callback on the target Minecraft version.
 
-### M4 — First supported payload
-Choose one payload type and implement it end-to-end. Do not add multiple runtimes
-in parallel. Bedrock-native pack support should be evaluated separately from any
-custom executable runtime.
+### M4 — First runtime and ModMenu
+- Compare embedded interpreted/WASM runtime with a statically bundled native approach.
+- Implement one toy module with load, enable, disable, settings and error reporting.
+- Connect ModMenu to actual host state.
 
-### Later research
-- WASM runtime, only after a narrow host API and sandbox policy are defined.
-- Java compatibility bridge, including Simple Voice Chat, as a separate feasibility
-  project. It is not part of the initial acceptance criteria.
+Acceptance: ModMenu state matches runtime state and lifecycle tests pass.
+
+### M5 — Real MODs
+- Debug overlay only after player/world APIs are verified.
+- Optimization only after profiling and render/tick hooks are proven.
+- Voice Chat only after audio, identity/session and Java Simple Voice Chat interoperability are separately proven.
 
 ## Verification labels
 
-Every milestone report must distinguish:
-- source review,
-- unit tests,
-- CI build,
-- IPA packaging/integration,
-- iPhone installation and startup,
-- in-game functional verification.
+Every report must distinguish:
+- source review / research;
+- unit tests;
+- CI build;
+- Apple-platform build;
+- IPA packaging and nested signing;
+- SideStore installation and app startup;
+- in-game bridge callback;
+- MOD runtime lifecycle;
+- feature-level device verification.
 
-A completed earlier level must never be presented as proof of a later level.
+Passing an earlier stage is never evidence that a later stage passed.
