@@ -29,6 +29,8 @@ jobs:
           xcodebuild -version
       - name: Run package tests
         run: swift test
+      - name: Validate read-only IPA preflight script syntax
+        run: python3 -m py_compile scripts/ipa-integration-preflight.py
 
   ios-framework:
     name: Package and inspect iOS arm64 framework
