@@ -72,3 +72,25 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - Full exact command and output are preserved in `docs/PROJECT_MEMORY.md`.
 - Next: read-only inspection of framework metadata and Mach-O architecture/load
   commands using tools available in a-Shell; preserve the original IPA.
+
+
+## 2027-01-01 — Framework metadata and Mach-O magic inspection
+
+- User ran a second read-only Python ZIP/Info.plist inspection in a-Shell.
+- Observed one loose dynamic library: `libswift_Concurrency.dylib`.
+- Captured bundle identifiers, executable names, minimum OS versions, and SDK
+  metadata for all five embedded frameworks:
+  - HttpClient: `com.microsoft.libhttpclient`, min iOS 14.0.
+  - MinecraftSwift: `com.mojang.minecraftpe.minecraftswift`, min iOS 14.0.
+  - PlayFabMultiplayerFramework_iOS: `Microsoft.PlayFabMultiplayer`, min iOS 12.0,
+    iPhoneOS 17.5 / Xcode 15.4 metadata.
+  - Xal: `com.microsoft.Xal`, min iOS 11.0, iPhoneOS 26.2 / Xcode 26.3 metadata.
+  - xsapi-c: `com.microsoft.xsapi-c`, min iOS 12.0, iPhoneOS 26.2 / Xcode 26.3 metadata.
+- The first four bytes of the app executable and five framework executables were
+  all `cffaedfe`, consistent with 64-bit Mach-O magic. This does not identify
+  CPU architecture slices or validate dependencies/signatures.
+- Full output and exact command were added to PROJECT_MEMORY.md.
+- No IPA modifications, framework injection, signing, repackaging, installation,
+  or launch were performed.
+- Next: inspect Mach-O architecture/load commands and signature metadata with
+  available a-Shell tooling, then select a safe integration strategy.
