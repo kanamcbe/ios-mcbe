@@ -248,3 +248,33 @@ Sources:
 - https://github.com/vanhoof/HyniSign
 - https://github.com/vanhoof/HyniSign/blob/main/Tweak.x
 - https://github.com/vanhoof/HyniSign/blob/main/README.md
+
+
+## 1C. Exact HynisLoader 1.4.3 / HyniSign release review (2027-01-01)
+
+The exact HynisLoader tag 1.4.3 was reviewed via GitHub source and release metadata.
+
+- Latest release tag: 1.4.3 (published 2026-07-10).
+- Published standalone asset: `libhynisloader.dylib`, 89,952 bytes, SHA-256 `93cd62db3f9afacbafd276879f8605645ec02eccd64bc237062ae283472f2c73`.
+- ARM64 Debian package: `com.congcq.hynisloader_1.4.3_iphoneos-arm64.deb`, 13,940 bytes, SHA-256 `3494fbf40c62a1adf8772c09f85674032b38d77dd0d88e2956c0e98c240d6cb7`.
+- The exact-tag `tests/check-build.sh` expects the built dylib to be arm64-only, use `@executable_path/libhynisloader.dylib`, link Apple frameworks plus libz, contain the fopen hook and HyniSign helper, and have no CydiaSubstrate linkage. These are intended build assertions, not independently verified properties of the release binary.
+- The exact-tag Makefile compiles HyniSign source into HynisLoader. `Tweak.x` uses `%ctor` and fishhook to rebind `fopen`; it redirects RenderDragon renderer-file reads. This remains a narrow resource-file hook, not a generic Bedrock MOD API.
+- The Debian `control` file separately declares `Depends: mobilesubstrate`. Do not conflate the jailbreak package dependency with the standalone dylib's load commands; the smoke test explicitly expects no CydiaSubstrate dependency in the dylib.
+- HynisLoader's repository license is GPL-3.0. HyniSign states MIT for its own code, while fishhook is BSD-3-Clause. No code was copied into BeMod; any future reuse needs an explicit license review.
+- Latest HyniSign release is v1.0.0 (2026-05-04), with a 72,112-byte `HyniSign.dylib` asset. Its Makefile produces an `@executable_path` install name and ad-hoc signed artifact for subsequent sideloader re-signing. Its CI builds on macOS and runs smoke/unit tests.
+- HyniSign's documented test matrix remains iPadOS 26.4.2 / Minecraft 1.26.13 / Sideloadly, not the user's iPhone 16e / iOS 27.2.1 / Minecraft 1.26.71. Its workflow does not establish that SideStore itself can inject dylibs.
+- The release API exposes SHA-256 digests, but the dylib bytes were not downloaded or parsed in this review. Therefore actual Mach-O load commands, code signature, and runtime compatibility remain unverified.
+- Revised assessment: a non-jailbroken pre-install injection route is a concrete candidate, with a public standalone artifact and explicit no-Substrate build checks. It is not yet a verified route on the user's device. The next gate is binary inspection, then an injection/signing workflow that the user can actually perform, followed by a harmless marker-only test.
+- No BeMod build, IPA patch, re-sign, install, launch, or device test was performed.
+
+References:
+- https://github.com/HynisDev/HynisLoader/releases/tag/1.4.3
+- https://github.com/HynisDev/HynisLoader/blob/1.4.3/Makefile
+- https://github.com/HynisDev/HynisLoader/blob/1.4.3/Tweak.x
+- https://github.com/HynisDev/HynisLoader/blob/1.4.3/tests/check-build.sh
+- https://github.com/HynisDev/HynisLoader/blob/1.4.3/control
+- https://github.com/HynisDev/HynisLoader/blob/1.4.3/LICENSE
+- https://github.com/vanhoof/HyniSign/releases/tag/v1.0.0
+- https://github.com/vanhoof/HyniSign/blob/main/Makefile
+- https://github.com/vanhoof/HyniSign/blob/main/.github/workflows/ci.yml
+- https://github.com/vanhoof/HyniSign/blob/main/README.md
