@@ -282,3 +282,18 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - BeMod decision: HynisLoader remains a narrow renderer-file hook precedent, not BeMod's loader or runtime. Study the injection/bridging concept, but design and verify BeMod's own minimal Minecraft-side shim and game bridge. Keep the target unchanged: a genuine native Bedrock iOS MOD framework with a real ModMenu; Java SVC compatibility remains a separate later track.
 - No source code was copied. No build was run. No Minecraft IPA was modified, injected, re-signed, installed, or launched. No iPhone runtime or in-game test occurred.
 - Next: stop inspecting HynisLoader as if it were the product. Decide and document the smallest BeMod integration proof: a version-pinned embedded shim that emits a verifiable marker/log in the Minecraft process, followed by one harmless confirmed game callback. Before any IPA modification, establish the actual injection/re-signing workflow and preserve the original IPA.
+
+
+## 2027-01-01 — iOS framework loading / SideStore signing research
+
+Research established a critical format distinction: Apple supports third-party frameworks embedded at the top level of an iOS app bundle, but explicitly does not support ordinary standalone third-party `.dylib` files on iOS. Therefore HynisLoader's released loose `.dylib` is not automatically suitable for stock iOS just because it is a valid ARM64 Mach-O. BeMod should investigate an iOS framework bundle and a valid main-executable dependency/call path instead.
+
+Apple's platform security documentation requires valid code signatures and describes Team ID matching for app-linked third-party dynamic code. SideStore re-signs sideloaded apps with the user's development certificate; SideSign documents recursive signing for embedded frameworks and nested code. This makes a modified-and-resigned app a plausible experiment, but SideStore's existence is not proof that this particular modified Minecraft IPA will install or launch.
+
+A separate blocker is FairPlay encryption. OWASP's non-jailbroken injection guidance says App Store-derived executables need to be decrypted before patch/repackage injection; its guidance identifies temporary jailbreak access as the decryption route for App Store binaries. We do not yet know whether the user's externally sourced IPA is encrypted. Its current Mach-O observations did not inspect `LC_ENCRYPTION_INFO_64.cryptid`.
+
+Next exact step: read-only inspect the user's IPA main executable for encryption metadata, then inspect load-command/header padding. No IPA changes until these facts are known. Preserve the original IPA and perform any later signing test first with a tiny controlled app/framework, not Minecraft.
+
+Sources: Apple bundle placement (https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle); Apple Platform Security (https://support.apple.com/guide/security-pdf/app-code-signing-process-sec7c917bf14/web); SideStore (https://git.sidestore.io/SideStore/SideStore); SideSign (https://github.com/SideStore/SideSign); OWASP non-jailbroken analysis (https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/); OWASP IPA injection (https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0091/).
+
+Status: research only; no build, patch, signing, installation, launch, or device runtime test.
