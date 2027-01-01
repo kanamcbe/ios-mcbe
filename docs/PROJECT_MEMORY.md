@@ -280,3 +280,28 @@ Suggested sequence:
 5. Continue the one-feature-at-a-time workflow and record exact evidence.
 
 Status: decision agreed; no BeMod Debug implementation, IPA integration, installation, or in-game test has yet been performed.
+
+
+## First MOD pair: BeMod Debug + BeMod ModMenu (2027-01-01)
+
+User confirmed proceeding with the F3-style BeMod Debug prototype and explicitly added a ModMenu MOD to the initial plan.
+
+Treat these as two separate but integrated deliverables:
+1. **BeMod Debug**: functional gameplay overlay showing supported player/world diagnostics (initial candidates: XYZ, facing direction, dimension, health), with an ordinary player-controlled show/hide toggle as a required feature.
+2. **BeMod ModMenu**: an in-game menu MOD for viewing the MODs managed by BeMod and, as capabilities permit, opening each MOD's details/settings and enabling/disabling it. This is distinct from merely showing a package-import success message. The intended BeMod top-right MOD control should eventually open this manager, but a native always-visible overlay button is not yet proven possible via Bedrock Script API.
+
+Important implementation boundary:
+- First prototype the two features as a Bedrock behavior/resource pack using APIs supported by the user's exact Minecraft 1.26.71 iOS build.
+- The documented `@minecraft/server-ui` module provides player-facing forms (`ActionFormData`, `MessageFormData`, `ModalFormData`); this can support a menu opened through a supported in-game trigger, but does not itself prove a permanent custom HUD button can be added.
+- Microsoft Learn documentation search surfaced `@minecraft/server` 2.11.0 and `@minecraft/server-ui` 2.2.0 as stable for Minecraft 1.26.50/1.26.70-era documentation. Do not blindly assume these exact versions are accepted by the user's 1.26.71 production app; verify the app's actual scripting module availability/manifest acceptance in-game before pinning dependencies.
+- The newer Data-Driven UI (DDUI) documentation describes dynamic forms and controls, but the currently surfaced docs include later 1.27.0-beta-era versions. Treat DDUI as optional/future until proven supported by Minecraft 1.26.71; prefer the stable `ActionFormData` / `ModalFormData` API for the first compatible prototype.
+- A Script API form menu is not equivalent to a native app overlay or unrestricted filesystem access. BeMod's Files import and persistent mod inventory may still require a native bridge; do not claim otherwise.
+
+Acceptance checks for the first pair:
+- Debug values update in a live world.
+- Debug overlay can be hidden and shown again through a practical iOS-compatible control.
+- ModMenu opens reliably from an in-game trigger and lists actual registered/installed BeMod-managed mods.
+- Menu can show per-mod state and only offers enable/disable where the runtime can actually enforce it.
+- No claim of native top-corner buttons, Files picker access, arbitrary native MOD loading, or Java JAR compatibility until separately implemented and verified.
+
+Status on 2027-01-01: scope decision recorded only. No Debug or ModMenu pack has yet been implemented, imported, or tested in Minecraft.
