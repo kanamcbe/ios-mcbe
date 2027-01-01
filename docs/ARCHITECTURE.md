@@ -106,3 +106,13 @@ Every report must distinguish:
 - feature-level device verification.
 
 Passing an earlier stage is never evidence that a later stage passed.
+
+
+## Floating ModMenu overlay contract
+
+- The in-game entry point is a small floating toggle, initially collapsed. Expanding it reveals the Mods and Settings shortcuts; collapsing it hides those shortcuts.
+- `BeModOverlayModel` owns the expanded/collapsed state and rejects page-shortcut actions while collapsed.
+- `BeModOverlayLayout` calculates point-based control frames using the viewport, safe-area insets and selected BeMod menu scale. The platform adapter must provide the actual viewport and safe insets.
+- Hit-testing returns a BeMod action only for a visible control. A nil hit-test result means the UI adapter must not consume the touch; it must preserve Minecraft's normal input path. The adapter must verify this against the actual UIKit/Metal/input implementation before claiming pass-through works in game.
+- Settings are stored as Codable data through `BeModSettingsStore` in the host's UserDefaults domain. The Minecraft integration must use only a storage domain it is authorized to access; this code does not create App Group entitlements or cross-container access.
+- This is the portable layout/state/persistence layer, not the actual Minecraft renderer. No SwiftUI overlay, UIKit view, Metal draw call, game touch hook, or in-game rendering path is claimed until a supported Minecraft integration point is proven.
