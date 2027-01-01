@@ -66,9 +66,9 @@ final class BeModOverlayLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(frame.maxX, safeBounds.maxX)
             XCTAssertLessThanOrEqual(frame.maxY, safeBounds.maxY)
         }
-        XCTAssertFalse(layout.modsFrame!.intersects(layout.settingsFrame!))
-        XCTAssertFalse(layout.modsFrame!.intersects(layout.toggleFrame))
-        XCTAssertFalse(layout.settingsFrame!.intersects(layout.toggleFrame))
+        XCTAssertFalse(overlaps(layout.modsFrame!, layout.settingsFrame!))
+        XCTAssertFalse(overlaps(layout.modsFrame!, layout.toggleFrame))
+        XCTAssertFalse(overlaps(layout.settingsFrame!, layout.toggleFrame))
     }
 
     func testTinyAndZeroSizedViewportsNeverProduceNegativeFrames() {
@@ -94,4 +94,10 @@ final class BeModOverlayLayoutTests: XCTestCase {
 
 private extension CGRect {
     var midpoint: CGPoint { CGPoint(x: midX, y: midY) }
+}
+
+
+private func overlaps(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
+    lhs.minX < rhs.maxX && lhs.maxX > rhs.minX &&
+    lhs.minY < rhs.maxY && lhs.maxY > rhs.minY
 }
