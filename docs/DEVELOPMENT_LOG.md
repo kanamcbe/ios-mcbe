@@ -94,3 +94,11 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
   or launch were performed.
 - Next: inspect Mach-O architecture/load commands and signature metadata with
   available a-Shell tooling, then select a safe integration strategy.
+
+
+## 2027-01-01 — a-Shell Mach-O tooling check
+
+- User attempted `which otool`, `which llvm-objdump`, and `which file`; a-Shell reported `which: command not found`. This only confirms the `which` utility is missing, not necessarily the queried tools.
+- Python `importlib.util.find_spec('lief')` returned `False`; `lief` is not installed.
+- No package was installed and the IPA was not modified.
+- Next: parse Mach-O 64-bit headers/load commands using Python standard library directly from the IPA ZIP.
