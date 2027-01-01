@@ -345,3 +345,19 @@ A targeted official-docs check found a promising stable event for an in-game con
 Source: https://learn.microsoft.com/minecraft/creator/scriptapi/minecraft/server/worldafterevents?view=minecraft-bedrock-stable and https://learn.microsoft.com/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable
 
 Status: input route narrowed to a dedicated controller item + stable itemUse event; no code or pack has yet been implemented or tested. Next: inspect the event payload and custom-item requirements, then create the smallest Debug/ModMenu behavior-pack prototype.
+
+
+## Product-definition correction: true Bedrock-native MODs — 2027-01-01
+
+The user clarified the core product goal. BeMod is NOT intended to be merely a resource-pack / behavior-pack / add-on manager. The target is a genuine MOD framework integrated with the Minecraft Bedrock iOS app, with its own native-style MOD runtime and manager.
+
+Required product direction:
+- Build and load **Bedrock-native BeMod MODs** that add or alter game functionality, rather than treating pack registration as the finished MOD system.
+- Examples explicitly requested by the user include a Bedrock-native Simple Voice Chat-like MOD (voice chat functionality implemented for Bedrock, not merely loading the Java Simple Voice Chat JAR) and performance/optimization MODs.
+- BeMod ModMenu should manage these actual MODs: install/register, configure, enable/disable where runtime lifecycle permits, inspect status, and coordinate dependencies/compatibility.
+- Java Edition MOD compatibility remains a separate desired capability. Do not conflate Java JAR execution with Bedrock-native MOD implementation. Aim for both: native Bedrock MODs first, Java compatibility as a distinct runtime/translation effort.
+- Resource packs, behavior packs, and Script API are potential prototype/test mechanisms or supported import formats, but they do not satisfy the user's definition of a true Bedrock MOD framework by themselves.
+
+Architecture must be revisited around a real Minecraft↔BeMod integration point, native Bedrock bridge/runtime, MOD ABI/API, lifecycle and permissions, and ModMenu. Investigate feasible iOS integration and signing constraints before claiming this can be injected/loaded. Voice chat needs its own audio, networking, player identity/session and server protocol design. Optimization MODs need access to relevant engine/render/world hooks; Script API-only approximations must not be presented as native optimization mods.
+
+Immediate consequence: pause treating the Behavior Pack Debug/ModMenu prototype as the main implementation path. It may still serve as a limited API experiment, but first produce a feasibility/architecture plan for true Bedrock-native MOD loading and one minimal native MOD proof of concept. Keep all milestones evidence-based; no implementation, IPA patch, signing, install, or in-game success is claimed by this clarification.
