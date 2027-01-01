@@ -19,10 +19,11 @@ that its payload can run on iOS; each payload type requires its own verified run
 
 ## Project layout
 
-- `Sources/BeModCore`: portable package metadata and validation.
-- `Tests/BeModCoreTests`: unit tests for the core contract.
+- `Sources/BeModCore`: portable package metadata, validation, and ZIP archive inspection.
+- `Tests/BeModCoreTests`: unit tests for the core contract and archive checks.
 - `docs/ARCHITECTURE.md`: architecture boundaries and staged plan.
 - `docs/DEVELOPMENT_LOG.md`: chronological implementation and test record.
+- `docs/PROJECT_MEMORY.md`: persistent project handoff, device/IPA facts, a-Shell notes, and next steps.
 
 ## Build and test
 
