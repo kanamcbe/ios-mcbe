@@ -4,59 +4,69 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
-swift build --configuration release \
-  --sdk "$SDK_PATH" \
-  --triple arm64-apple-ios16.0 \
-  --product BeModBootstrap
-
-PRODUCT="$(find .build -type f -name 'libBeModBootstrap.dylib' -print -quit)"
-if [[ -z "$PRODUCT" ]]; then
-  echo "BeModBootstrap dynamic library was not produced." >&2
-  exit 1
-fi
-
 OUT="${1:-$ROOT/artifacts}"
-FRAMEWORK="$OUT/BeModBootstrap.framework"
-rm -rf "$FRAMEWORK"
-mkdir -p "$FRAMEWORK/Headers" "$FRAMEWORK/Modules"
-
-cp "$PRODUCT" "$FRAMEWORK/BeModBootstrap"
-cp Sources/BeModBootstrapEntry/include/BeModBootstrapEntry.h "$FRAMEWORK/Headers/BeModBootstrapEntry.h"
-
-cat > "$FRAMEWORK/Modules/module.modulemap" <<'MODULEMAP'
-framework module BeModBootstrap {
-  umbrella header "BeModBootstrapEntry.h"
-  export *
-  module * { export * }
-}
-MODULEMAP
-
-cat > "$FRAMEWORK/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleExecutable</key><string>BeModBootstrap</string>
-  <key>CFBundleIdentifier</key><string>dev.bemod.bootstrap</string>
-  <key>CFBundleName</key><string>BeModBootstrap</string>
-  <key>CFBundlePackageType</key><string>FMWK</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>MinimumOSVersion</key><string>16.0</string>
-  <key>SupportedPlatform</key><string>ios</string>
-</dict>
-</plist>
-PLIST
-
-ACTUAL_ID="$(xcrun --sdk iphoneos otool -D "$FRAMEWORK/BeModBootstrap" | sed -n '2p' | tr -d '\r')"
+BUILD="$ROOT/.build/xcode-ios"
+FRAMEWORK="$BUILD/Build/Products/Release-iphoneos/BeModBootstrap.framework"
 EXPECTED_ID="@rpath/BeModBootstrap.framework/BeModBootstrap"
-if [[ "$ACTUAL_ID" != "$EXPECTED_ID" ]]; then
-  echo "Unexpected framework install name: $ACTUAL_ID" >&2
+
+rm -rf "$OUT/BeModBootstrap.framework" "$BUILD"
+
+# Build the Swift package product through Xcode's iOS platform destination.
+# SwiftPM's direct cross-SDK invocation can select the macOS linker sysroot;
+# xcodebuild supplies the iPhoneOS SDK, platform metadata and framework install name.
+xcodebuild \
+  -scheme BeModBootstrap \
+  -destination 'generic/platform=iOS' \
+  -configuration Release \
+  -derivedDataPath "$BUILD" \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+
+if [[ ! -d "$FRAMEWORK" ]]; then
+  echo "Xcode did not produce the expected iOS framework: $FRAMEWORK" >&2
+  find "$BUILD/Build/Products" -maxdepth 4 -print 2>/dev/null || true
   exit 1
 fi
 
-file "$FRAMEWORK/BeModBootstrap"
-xcrun lipo -info "$FRAMEWORK/BeModBootstrap"
-xcrun --sdk iphoneos otool -L "$FRAMEWORK/BeModBootstrap"
-xcrun nm -gU "$FRAMEWORK/BeModBootstrap" | grep -E '_BeModBootstrap(Initialize|GetStatus|GetVersion|LinkAnchor)$'
+mkdir -p "$OUT"
+ditto "$FRAMEWORK" "$OUT/BeModBootstrap.framework"
+FRAMEWORK="$OUT/BeModBootstrap.framework"
+BINARY="$FRAMEWORK/BeModBootstrap"
+
+if [[ ! -f "$BINARY" ]]; then
+  echo "Framework executable is missing." >&2
+  exit 1
+fi
+
+ACTUAL_ID="$(xcrun --sdk iphoneos otool -D "$BINARY" | sed -n '2p' | tr -d '\r')"
+if [[ "$ACTUAL_ID" != "$EXPECTED_ID" ]]; then
+  echo "Unexpected framework install name: '$ACTUAL_ID' (expected '$EXPECTED_ID')" >&2
+  exit 1
+fi
+
+ARCHS="$(xcrun lipo -archs "$BINARY")"
+if [[ "$ARCHS" != "arm64" ]]; then
+  echo "Unexpected framework architectures: $ARCHS" >&2
+  exit 1
+fi
+
+PLATFORM="$(xcrun vtool -show-build "$BINARY")"
+if ! grep -q 'platform IOS' <<<"$PLATFORM"; then
+  echo "Framework binary is not marked for the iOS platform:" >&2
+  printf '%s\n' "$PLATFORM" >&2
+  exit 1
+fi
+
+for SYMBOL in _BeModBootstrapLinkAnchor _BeModBootstrapInitialize _BeModBootstrapGetStatus _BeModBootstrapGetVersion; do
+  if ! xcrun nm -gU "$BINARY" | grep -q " $SYMBOL$"; then
+    echo "Required public symbol missing: $SYMBOL" >&2
+    exit 1
+  fi
+done
+
+echo "Framework install name: $ACTUAL_ID"
+echo "Framework architectures: $ARCHS"
+printf '%s\n' "$PLATFORM"
+file "$BINARY"
+xcrun --sdk iphoneos otool -L "$BINARY"
+xcrun nm -gU "$BINARY" | grep -E ' _BeModBootstrap(Initialize|GetStatus|GetVersion|LinkAnchor)$'
