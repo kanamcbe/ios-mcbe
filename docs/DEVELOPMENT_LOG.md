@@ -157,3 +157,12 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - V8 JS/Wasm module support is not native iOS plugin support.
 - No IPA mutation/sign/install/launch.
 - Stop broad string scans. Next work should focus on a concrete supported Bedrock pack integration path or a controlled app-code hook, not speculative binary patching.
+
+## 2027-01-01 — Architecture decision: create our own connection point
+
+- User raised the key architectural possibility: we may need to create our own Minecraft↔BeMod connection point rather than search indefinitely for a pre-existing generic plugin loader.
+- Agreed: BeMod requires an entry-point/loader, a stable bridge API, and separate MOD runtime adapters. Merely adding a framework does not make Minecraft call it.
+- First investigate a low-risk Bedrock Script API + resource-pack UI proof of concept for the exact target version. This can validate supported pack/script hooks, but cannot provide arbitrary native code or unrestricted filesystem access.
+- If supported pack UI cannot provide the requested persistent top-corner buttons or manager behavior, consider a native app-level hook only after feasibility research; no Minecraft source is available, and binary patching is high-risk/update-fragile.
+- Keep Java Simple Voice Chat as a later, separate compatibility project; a Java JAR cannot simply be loaded by Bedrock iOS.
+- No IPA modification, signing, install, or launch. Continue one-feature-at-a-time with verification after each stage.
