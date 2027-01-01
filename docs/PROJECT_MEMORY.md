@@ -19,6 +19,7 @@ Longer-term MOD categories discussed: Bedrock add-ons/resource/behavior packs, d
 - SideStore: user reported it is usable.
 - Shell workflow: user uses a-Shell on the iPhone.
 - User can access the Minecraft IPA locally in a-Shell / Files.
+- On 2027-01-01, user confirmed the exact file in `~/Documents`: `Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa` (674 MiB; shell listing showed 674M). This is the current source IPA candidate; do not rename, overwrite, or assume its internal app bundle name.
 - Assistant cannot inspect or modify that local IPA unless the user provides it as an upload or supplies command output.
 - User prefers the assistant to implement and test code directly in GitHub, minimize manual steps, and integrate one working feature into Minecraft as soon as practical.
 - Do not ask the user to run commands unless the operation requires their local IPA or device.
