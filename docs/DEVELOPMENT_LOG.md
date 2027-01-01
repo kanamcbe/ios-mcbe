@@ -212,3 +212,14 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - Next proof sequence: identify a concrete call path → prove a harmless embedded host call → prove one verified game callback → implement one toy module lifecycle → connect ModMenu.
 - Research commit: `87c96efd9ac63fb7a892bb6058f7b2b3ba8c83ee`
 - Architecture commit: `ceb7f38d055d501e83f15a6c996135e4b552e7c7`
+
+
+## 2027-01-01 — Important feasibility correction: non-jailbroken Minecraft injection precedent
+
+- Follow-up research found HynisLoader (https://github.com/HynisDev/HynisLoader), a public Minecraft Bedrock iOS project.
+- Its README documents both a jailbreak tweak route and a non-jailbroken route that injects a dylib into Minecraft before installation (TrollFools or modified IPA + sideload/re-sign).
+- This is concrete evidence that native Minecraft-side modification is not categorically impossible on every non-jailbroken iOS setup. It corrects any overly broad interpretation of the earlier sandbox/signing discussion.
+- Scope is limited: HynisLoader redirects RenderDragon renderer-file loading; it is not a general MOD loader and does not prove arbitrary module loading, post-install dylib downloads, or compatibility with iPhone 16e / iOS 27.2.1 / Minecraft 1.26.71.
+- Updated `docs/IOS_NATIVE_MOD_FEASIBILITY.md` to include this precedent and make pre-install IPA injection a serious candidate for BeMod's first integration proof.
+- New research commit: `4a4e41ae7f82456374fb47f67830622c60ee4c08`
+- No IPA was modified or installed in this step; no device test was performed.
