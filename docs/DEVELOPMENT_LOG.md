@@ -490,3 +490,5 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Next: run the Swift package test suite on CI; then implement a separate UIKit adapter target only after its host-view lifecycle and touch pass-through behavior can be tested independently. Do not connect it to Minecraft touch IMPs or private C++ helpers.
 
 - Follow-up test correction: the new compact-landscape test initially detected that the top shortcuts and bottom toggle could touch at their edges. Added a vertical separation budget to the expanded-layout calculation; this was caught by the new regression test before treating the change as complete.
+
+- Verification update: reconstructed an isolated Swift package from the exact fetched overlay layout source and overlay layout test source, then ran `swift test` with Swift 6.2.1 on Linux. Result: 6 overlay-layout tests passed, 0 failures. This is a focused host-side test of the changed layout code, not a full repository test run, Apple SDK build, or iOS runtime test.
