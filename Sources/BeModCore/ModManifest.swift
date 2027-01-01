@@ -30,6 +30,22 @@ public struct ModManifest: Codable, Equatable, Sendable {
         self.entrypoint = entrypoint
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case formatVersion, identifier, name, version, apiVersion, kind, entrypoint
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try container.decodeIfPresent(Int.self, forKey: .formatVersion)
+            ?? Self.supportedFormatVersion
+        identifier = try container.decode(String.self, forKey: .identifier)
+        name = try container.decode(String.self, forKey: .name)
+        version = try container.decode(String.self, forKey: .version)
+        apiVersion = try container.decode(String.self, forKey: .apiVersion)
+        kind = try container.decode(ModKind.self, forKey: .kind)
+        entrypoint = try container.decodeIfPresent(String.self, forKey: .entrypoint)
+    }
+
     /// Decodes JSON and rejects manifests that fail the package safety checks.
     public static func decodeValidated(from data: Data) throws -> Self {
         let manifest = try JSONDecoder().decode(Self.self, from: data)
