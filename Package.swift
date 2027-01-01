@@ -9,11 +9,22 @@ let package = Package(
     ],
     products: [
         .library(name: "BeModCore", targets: ["BeModCore"]),
-        .library(name: "BeModBootstrap", type: .dynamic, targets: ["BeModBootstrap"])
+        .library(
+            name: "BeModBootstrap",
+            type: .dynamic,
+            targets: ["BeModBootstrap", "BeModBootstrapEntry"]
+        )
     ],
     targets: [
         .target(name: "BeModCore"),
-        .target(name: "BeModBootstrap"),
+        .target(
+            name: "BeModBootstrap",
+            dependencies: ["BeModBootstrapEntry"]
+        ),
+        .target(
+            name: "BeModBootstrapEntry",
+            publicHeadersPath: "include"
+        ),
         .testTarget(name: "BeModCoreTests", dependencies: ["BeModCore"]),
         .testTarget(name: "BeModBootstrapTests", dependencies: ["BeModBootstrap"])
     ]
