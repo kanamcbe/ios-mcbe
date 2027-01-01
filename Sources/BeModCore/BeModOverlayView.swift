@@ -1,0 +1,109 @@
+import UIKit
+
+/// A transparent, pass-through UIKit host for BeMod's floating in-game controls.
+///
+/// Attach this view above the Minecraft view and size it to the host view's
+/// bounds. It only participates in hit-testing over visible BeMod controls;
+/// gameplay touches elsewhere continue to the underlying Minecraft view.
+@MainActor
+public final class BeModOverlayView: UIView {
+    public var onAction: ((BeModOverlayAction) -> Void)?
+
+    private var model = BeModOverlayModel()
+    private let scale: BeModMenuScale
+    private var currentLayout: BeModOverlayLayout?
+
+    private let modsButton = UIButton(type: .system)
+    private let settingsButton = UIButton(type: .system)
+    private let toggleButton = UIButton(type: .system)
+
+    public init(scale: BeModMenuScale = .medium) {
+        self.scale = scale
+        super.init(frame: .zero)
+        configureButton(modsButton, title: "Mods", accessibilityLabel: "Open Mods")
+        configureButton(settingsButton, title: "Settings", accessibilityLabel: "Open Settings")
+        configureButton(toggleButton, title: "Be", accessibilityLabel: "Toggle BeMod menu")
+
+        modsButton.addTarget(self, action: #selector(openMods), for: .touchUpInside)
+        settingsButton.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
+        toggleButton.addTarget(self, action: #selector(toggleMenu), for: .touchUpInside)
+
+        addSubview(modsButton)
+        addSubview(settingsButton)
+        addSubview(toggleButton)
+        isOpaque = false
+        backgroundColor = .clear
+        accessibilityViewIsModal = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("BeModOverlayView does not support storyboard construction")
+    }
+
+    /// Only visible BeMod control regions are hit-testable. All other points
+    /// return false so UIKit can deliver the touch to Minecraft underneath.
+    public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        currentLayout?.hitTest(point) != nil
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+
+        let layout = BeModOverlayLayout(
+            viewport: bounds.size,
+            safeInsets: BeModOverlayInsets(
+                top: Double(safeAreaInsets.top),
+                right: Double(safeAreaInsets.right),
+                bottom: Double(safeAreaInsets.bottom),
+                left: Double(safeAreaInsets.left)
+            ),
+            scale: scale,
+            isExpanded: model.isExpanded
+        )
+        currentLayout = layout
+
+        modsButton.frame = layout.modsFrame ?? .zero
+        settingsButton.frame = layout.settingsFrame ?? .zero
+        toggleButton.frame = layout.toggleFrame
+        modsButton.isHidden = layout.modsFrame == nil
+        settingsButton.isHidden = layout.settingsFrame == nil
+    }
+
+    private func configureButton(
+        _ button: UIButton,
+        title: String,
+        accessibilityLabel: String
+    ) {
+        button.setTitle(title, for: .normal)
+        button.setTitleColor(.label, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+        button.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.86)
+        button.layer.cornerRadius = 12
+        button.layer.borderWidth = 0.5
+        button.layer.borderColor = UIColor.separator.withAlphaComponent(0.45).cgColor
+        button.clipsToBounds = true
+        button.accessibilityLabel = accessibilityLabel
+        button.accessibilityTraits = .button
+    }
+
+    @objc private func openMods() {
+        activate(.mods)
+    }
+
+    @objc private func openSettings() {
+        activate(.settings)
+    }
+
+    @objc private func toggleMenu() {
+        activate(.toggleOverlay)
+    }
+
+    private func activate(_ action: BeModOverlayAction) {
+        let page = model.activate(action)
+        guard action == .toggleOverlay || page != nil else { return }
+        setNeedsLayout()
+        layoutIfNeeded()
+        onAction?(action)
+    }
+}
