@@ -206,3 +206,45 @@ P4 — Real MODs
 ## Verification statement
 
 This document records a desktop research assessment and historical user-reported read-only IPA observations. No code was added to the Minecraft IPA, no native loader was built, no IPA was re-signed, no SideStore install or launch was performed, and no in-game MOD was loaded. All implementation feasibility claims remain provisional until the proof-plan exit criteria are met.
+
+
+## 1B. Source review: HynisLoader and HyniSign (2027-01-01)
+
+Reviewed current public source files in HynisLoader and its HyniSign companion project, rather than relying only on README claims.
+
+### What HynisLoader actually does
+
+- Tweak.x declares a replacement for C fopen() and installs a fishhook rebinding in Logos %ctor using rebind_symbols.
+- The hook checks paths containing data/renderer, resolves matching files from active global resource packs, and forwards either the replacement path or original path to the saved original fopen.
+- It builds caches by scanning resource-pack directories / .zip / .mcpack archives and reading pack manifests. It does not expose a generic game-event callback API or a general module discovery/runtime lifecycle.
+- libhynisloader.plist filters for bundle ID com.mojang.minecraftpe.
+- The Theos Makefile targets arm64 / iOS 14.0 and builds a tweak from Tweak.x, fishhook.c, ZipHandler.m, and HyniSign sources.
+- The source includes <substrate.h>, Logos %ctor, and its Debian control declares Depends: mobilesubstrate. This creates a packaging/runtime detail that must be reconciled with the README's non-jailbroken standalone-dylib instructions. Do not assume that a normal jailbreak .deb artifact can be injected unchanged into a jailed IPA. Inspect the exact release artifact, its linked dependencies, load commands, and any standalone build/signing adjustments before choosing it as a build template.
+- The README describes non-jailbroken IPA injection and re-signing, but this source review alone does not verify the release artifact or the user's exact device/game combination.
+
+### HyniSign companion findings
+
+Reviewed vanhoof/HyniSign source and README:
+- Its tweak rebinds Security.framework APIs imported by Minecraft / Xal (SecItemAdd, SecItemCopyMatching, SecItemUpdate, SecItemDelete, SecKeyCreateRandomKey, SecKeyGeneratePair) and strips the original kSecAttrAccessGroup attribute before forwarding.
+- The stated purpose is to address a Keychain access-group entitlement mismatch after IPA re-signing, not to bypass signing or sandbox policy.
+- Its README explicitly says it does not sign/install the IPA and does not bypass App Attest / DeviceCheck.
+- Its published compatibility claim is tested on iPadOS 26.4.2 / Minecraft 1.26.13 / Sideloadly; this is not evidence of compatibility with this user's iPhone 16e / iOS 27.2.1 / Minecraft 1.26.71.
+- HyniSign's Makefile documents a standalone dylib build that removes CydiaSubstrate dependency and uses an @executable_path install name; its README describes injection at IPA patch time or sign time. This is a useful separate example of packaging/signing concerns being handled explicitly.
+- HyniSign is MIT according to its README; HynisLoader's repository license must be reviewed independently before any code reuse. No source code was copied into BeMod.
+
+### BeMod implications
+
+1. The most reusable technical pattern is in-process symbol rebinding at a narrow, verified boundary, not HynisLoader's renderer-pack logic.
+2. BeMod still needs a verified Minecraft call path into its own shim and then a deliberate game-facing API. fopen interception is not a substitute for tick/player/render/audio callbacks.
+3. First inspect exact release dylib artifacts and dependency/load-command metadata, including whether a jailed build is substrate-free or carries a compatibility shim.
+4. Keep the first proof deliberately small: an injected BeMod marker/log, then one harmless call through a verified Minecraft import boundary. Do not patch gameplay or assume generic hooks.
+5. Treat HyniSign-style signing/keychain adaptation as a separate compatibility concern, not part of the BeMod module runtime. Any such adaptation needs a concrete observed failure and narrow justification.
+
+Sources:
+- https://github.com/HynisDev/HynisLoader
+- https://github.com/HynisDev/HynisLoader/blob/main/Tweak.x
+- https://github.com/HynisDev/HynisLoader/blob/main/Makefile
+- https://github.com/HynisDev/HynisLoader/blob/main/control
+- https://github.com/vanhoof/HyniSign
+- https://github.com/vanhoof/HyniSign/blob/main/Tweak.x
+- https://github.com/vanhoof/HyniSign/blob/main/README.md
