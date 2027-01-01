@@ -6,13 +6,13 @@ cd "$ROOT"
 
 OUT="${1:-$ROOT/artifacts}"
 BUILD="$ROOT/.build/xcode-ios"
-FRAMEWORK="$BUILD/Build/Products/Release-iphoneos/BeModBootstrap.framework"
+# SwiftPM products built by xcodebuild are placed under PackageFrameworks.
+FRAMEWORK="$BUILD/Build/Products/Release-iphoneos/PackageFrameworks/BeModBootstrap.framework"
 EXPECTED_ID="@rpath/BeModBootstrap.framework/BeModBootstrap"
 
 rm -rf "$OUT/BeModBootstrap.framework" "$BUILD"
 
 # Build the Swift package product through Xcode's iOS platform destination.
-# SwiftPM's direct cross-SDK invocation can select the macOS linker sysroot;
 # xcodebuild supplies the iPhoneOS SDK, platform metadata and framework install name.
 xcodebuild \
   -scheme BeModBootstrap \
@@ -24,7 +24,7 @@ xcodebuild \
 
 if [[ ! -d "$FRAMEWORK" ]]; then
   echo "Xcode did not produce the expected iOS framework: $FRAMEWORK" >&2
-  find "$BUILD/Build/Products" -maxdepth 4 -print 2>/dev/null || true
+  find "$BUILD/Build/Products" -maxdepth 5 -print 2>/dev/null || true
   exit 1
 fi
 
