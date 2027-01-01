@@ -420,3 +420,10 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Important boundary: this remains platform-independent core code. It does not create a UIKit/SwiftUI view, draw with Minecraft's renderer/Metal, hook Minecraft touch events, or prove that touches are passed through in the game. The actual adapter depends on a verified in-process Minecraft integration point and must be device-tested.
 - CI/test status for these latest commits has not yet been checked. No Apple-platform build, IPA modification, signing, installation, launch or in-game UI test has occurred.
 - Next: run the Swift package CI and resolve any compile/test failures. After that, investigate the exact Minecraft render/input callback needed to attach the adapter without disrupting gameplay.
+
+
+### Follow-up verification — portable overlay/settings subset
+
+- Recreated the overlay, settings and navigation source subset in an isolated Swift package using Swift 6.2.1 on Linux.
+- Build succeeded and 13 XCTest cases passed with 0 failures, covering overlay state, geometry/hit-testing, safe insets/scale, settings defaults/Codable, and UserDefaults persistence/reset.
+- This was an isolated subset check, not the repository's full `swift test`, not GitHub Actions CI, and not an Apple/iOS build. It does not verify UIKit/Metal integration or Minecraft touch pass-through.
