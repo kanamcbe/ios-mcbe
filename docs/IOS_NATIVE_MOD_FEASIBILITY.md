@@ -19,6 +19,26 @@ A second, lower-risk direction is an interpreted runtime (for example, a WASM ru
 - Interpreted/WASM MODs inside an embedded host: plausible as a controlled runtime, contingent on a working game bridge and an appropriate runtime/API.
 - Bedrock Script API/Add-ons: official supported customization surface, but does not satisfy the product definition of a true native Bedrock MOD framework by itself.
 
+## 1A. New concrete precedent: HynisLoader (non-jailbroken injection path)
+
+A public Bedrock iOS project, HynisLoader (https://github.com/HynisDev/HynisLoader), is important counter-evidence to an overly pessimistic reading of the platform constraints.
+
+Its README describes:
+- a Minecraft Bedrock iOS tweak that hooks `fopen()` to redirect RenderDragon renderer-file loading;
+- a jailbreak tweak installation route;
+- a separate non-jailbroken route: inject its `libhynisloader.dylib` into Minecraft using TrollFools or by modifying the IPA executable with sideloading tools, then install the modified/re-signed app.
+
+This demonstrates that **Minecraft-side native code modification/injection can be achieved in at least some non-jailbroken iOS setups**. Therefore, the previous wording must not imply that non-jailbroken native integration is categorically impossible.
+
+Important limits:
+- HynisLoader's stated function is renderer/resource-file redirection, not a general-purpose MOD API, module manager, or arbitrary MOD runtime.
+- Its README is a project claim; it does not prove compatibility with this user's exact iPhone 16e / iOS 27.2.1 / Minecraft 1.26.71 combination.
+- Its workflow still modifies and re-signs the Minecraft app. It does not remove code-signing requirements; rather, it uses a library injected before installation as part of the modified bundle.
+- It does not establish that independently downloaded dylibs can be loaded after installation, nor that arbitrary third-party Team IDs can be loaded into the process.
+- It does not grant BeMod access to the stock Minecraft container from a separate app.
+
+Revised decision: treat **pre-install IPA injection into a modified Minecraft copy** as a serious candidate for BeMod's first native integration proof, alongside jailbreak-based research. Do not assume jailbreak is mandatory. Test only on a duplicate/test IPA, preserve the original, and verify each stage independently: injection, nested signing, installation, launch, shim initialization, then one harmless in-game hook. Check the project's license and code before reuse; do not assume compatibility or reuse rights from its existence alone.
+
 ## 1. Can iOS Minecraft receive a native MOD mechanism?
 
 Minecraft Bedrock's client is native C++ code. Community native-modding references identify Clang/libc++ as the relevant compiler family for iOS targets, but compiler/ABI compatibility alone does not provide a loader, stable ABI, or supported hooks.
