@@ -488,3 +488,5 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Added regression tests for compact landscape, extreme safe insets, tiny/zero-sized viewports, control containment, and overlap.
 - Verification: source and tests were reviewed through GitHub. No Apple SDK build or local `swift test` was run in this session. Existing recent GitHub Actions runs on the prior branch were cancelled; no CI pass is claimed. No UIKit adapter, IPA packaging, signing, installation, or in-game overlay test was performed.
 - Next: run the Swift package test suite on CI; then implement a separate UIKit adapter target only after its host-view lifecycle and touch pass-through behavior can be tested independently. Do not connect it to Minecraft touch IMPs or private C++ helpers.
+
+- Follow-up test correction: the new compact-landscape test initially detected that the top shortcuts and bottom toggle could touch at their edges. Added a vertical separation budget to the expanded-layout calculation; this was caught by the new regression test before treating the change as complete.
