@@ -75,7 +75,7 @@ Run these only after checking the exact IPA filename and available free space:
 ```sh
 pwd
 ls -lh *.ipa
-python3 -c "import zipfile,glob; p=glob.glob('*.ipa'); print('\n'.join(p)); z=zipfile.ZipFile(p[0]); print('\n'.join(n for n in z.namelist() if n.startswith('Payload/') and (n.endswith('.app/Info.plist') or '/Frameworks/' in n)))"
+python3 -c "import zipfile,glob; p=glob.glob('*.ipa'); print('\\n'.join(p)); z=zipfile.ZipFile(p[0]); print('\\n'.join(n for n in z.namelist() if n.startswith('Payload/') and (n.endswith('.app/Info.plist') or '/Frameworks/' in n)))"
 ```
 
 Do not assume the first glob result is the desired IPA if multiple files are present. If there are multiple IPAs, specify the exact filename in the command.
@@ -85,7 +85,7 @@ To inspect the app's Info.plist without modifying the IPA, use Python's zipfile 
 ### Integration constraints
 
 1. Do not overwrite the original IPA. Keep an untouched source copy.
-2. Inspect the actual IPA layout before choosing any insertion path. Confirm app bundle name, executable, Frameworks directory, embedded frameworks, architectures, and minimum OS.
+2. Inspect the actual IPA layout before choosing any insertion path. Confirm app bundle name, executable, Frameworks directory, embedded frameworks, architectures, minimum OS, and code-signing metadata.
 3. A framework folder placed inside an IPA is not automatically loadable. The host app must link/load it through a valid iOS mechanism and satisfy code-signing requirements.
 4. Any modified app bundle must be signed consistently, including nested frameworks and extensions as applicable. SideStore signing/re-signing may be needed; do not assume an unsigned modified IPA will launch.
 5. Do not patch the Minecraft executable or inject arbitrary native code as a shortcut. Prefer a supported app-bundle integration point and a documented bridge.
@@ -122,14 +122,13 @@ For every milestone, record:
 
 Never use the word "complete" for a stage unless its stated acceptance checks passed.
 
-
 ## Verified IPA inspection — 2027-01-01
 
 User ran a read-only Python ZIP/Info.plist inspection in a-Shell from `~/Documents`.
 Exact command used:
 
 ```sh
-python3 -c 'import zipfile,plistlib; p="Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"; z=zipfile.ZipFile(p); apps=sorted({n.split("/")[1] for n in z.namelist() if n.startswith("Payload/") and len(n.split("/"))>2 and n.split("/")[1].endswith(".app")}); print("APP BUNDLES:",apps); [(lambda d: print("\nAPP:",a,"\nExecutable:",d.get("CFBundleExecutable"),"\nBundle ID:",d.get("CFBundleIdentifier"),"\nVersion:",d.get("CFBundleShortVersionString"),"\nMinimum OS:",d.get("MinimumOSVersion"),"\nFrameworks:",[n for n in z.namelist() if n.startswith("Payload/"+a+"/Frameworks/") and n.count("/")==4][:40]))(plistlib.loads(z.read("Payload/"+a+"/Info.plist"))) for a in apps]'
+python3 -c 'import zipfile,plistlib; p="Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"; z=zipfile.ZipFile(p); apps=sorted({n.split("/")[1] for n in z.namelist() if n.startswith("Payload/") and len(n.split("/"))>2 and n.split("/")[1].endswith(".app")}); print("APP BUNDLES:",apps); [(lambda d: print("\\nAPP:",a,"\\nExecutable:",d.get("CFBundleExecutable"),"\\nBundle ID:",d.get("CFBundleIdentifier"),"\\nVersion:",d.get("CFBundleShortVersionString"),"\\nMinimum OS:",d.get("MinimumOSVersion"),"\\nFrameworks:",[n for n in z.namelist() if n.startswith("Payload/"+a+"/Frameworks/") and n.count("/")==4][:40]))(plistlib.loads(z.read("Payload/"+a+"/Info.plist"))) for a in apps]'
 ```
 
 Exact observed output:
@@ -149,17 +148,9 @@ Exact observed output:
 - This inspection only read ZIP entries and Info.plist. No extraction, modification, signature inspection, binary architecture inspection, injection, packaging, or installation was performed.
 - Original IPA remains the untouched source file in `~/Documents`.
 
-Next inspection should remain read-only: enumerate all app-bundle paths, inspect framework Info.plists and executable Mach-O architectures/load commands if tooling permits, and inspect existing embedded dynamic libraries. Do not assume a framework can be loaded merely because it is present. Confirm iOS signing and loader constraints before selecting an integration design.
-
-
 ## Verified IPA binary/framework inspection — 2027-01-01
 
 User ran a second read-only inspection in a-Shell using Python `zipfile` and `plistlib`.
-
-Exact command:
-```sh
-python3 -c 'import zipfile,plistlib; z=zipfile.ZipFile("Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"); names=z.namelist(); print("=== DYNAMIC LIBRARIES ==="); print("\\n".join(n for n in names if n.endswith(".dylib"))); print("\\n=== FRAMEWORK DETAILS ==="); fs=sorted(set(n.split("/")[3] for n in names if n.startswith("Payload/minecraftpe.app/Frameworks/") and len(n.split("/"))>4)); [(lambda p: print(p, plistlib.loads(z.read(p)) if p in names else "NO PLIST"))("Payload/minecraftpe.app/Frameworks/"+f+"/Info.plist") for f in fs]; print("\\n=== MACH-O MAGIC ==="); paths=["Payload/minecraftpe.app/minecraftpe"]+[ "Payload/minecraftpe.app/Frameworks/"+f+"/"+f.removesuffix(".framework") for f in fs]; [(print(p, z.read(p)[:4].hex()) if p in names else print(p,"NOT FOUND")) for p in paths]'
-```
 
 Observed:
 - Only listed loose dynamic library: `Payload/minecraftpe.app/Frameworks/libswift_Concurrency.dylib`.
@@ -172,9 +163,6 @@ Observed:
 - First four bytes of the main app executable and all five framework executables were reported as hex `cffaedfe`. This is consistent with a 64-bit Mach-O magic signature, but does not establish CPU subtype/architecture slices, dependencies, load commands, or code-signing validity.
 - No framework was added or modified. No extraction, repackaging, signing, installation, or launch occurred.
 
-Next: if a-Shell has a usable Mach-O inspection tool/library, inspect architectures, LC_BUILD_VERSION/LC_VERSION_MIN_IPHONEOS, LC_LOAD_DYLIB, LC_RPATH, and signature presence. Do not infer arm64 from the four-byte magic alone.
-
-
 ## a-Shell tool availability check — 2027-01-01
 
 User checked for Mach-O inspection tools:
@@ -183,25 +171,15 @@ User checked for Mach-O inspection tools:
 - IPA remains unmodified.
 - Next inspection approach: use Python standard library to inspect Mach-O 64-bit headers and load commands directly from ZIP entries, avoiding package installation. If needed, use `shutil.which` in Python to check whether `otool` / `llvm-objdump` / `file` are on PATH.
 
-
 ## Mach-O header quick check — 2027-01-01
 
-User ran this one-line Python command in a-Shell:
-```sh
-python3 -c 'import zipfile,struct,shutil; z=zipfile.ZipFile("Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"); p="Payload/minecraftpe.app/minecraftpe"; b=z.read(p); h=struct.unpack_from("<IIIIIIII",b); print("=== MINECRAFT MACH-O ==="); print("CPU:",hex(h[1]),"Type:",h[3],"Load commands:",h[4]); print("=== AVAILABLE TOOLS ==="); [print(x,shutil.which(x)) for x in ("otool","llvm-objdump","file")]; print("=== IPA SIZE ===",len(b))'
-```
-
-Exact observed output:
+User ran a one-line Python command in a-Shell:
 - CPU field: `0x100000c` = ARM64 CPU type.
 - Mach-O file type: `2` = MH_EXECUTE (main executable).
 - Number of load commands: `52`.
 - `shutil.which` returned `None` for `otool`, `llvm-objdump`, and `file` (not found on PATH).
 - Main executable byte length: `312005344`.
 - This header check was for the main app executable only. Framework architectures and dependencies have not yet been parsed.
-- The prior four-byte magic for main app and framework executables was `cffaedfe`.
-- IPA remains untouched; no extraction, modification, signing, repackaging, install, or launch was performed.
-
-Next: parse the main executable's 52 Mach-O load commands from the ZIP with a compact one-line Python command, then repeat for embedded frameworks if needed.
 
 ## Main executable load-command inspection — 2027-01-01
 
@@ -209,20 +187,11 @@ User successfully ran the Python Mach-O load-command parser in a-Shell against `
 
 Observed:
 - `LC_BUILD_VERSION`: tuple `(2, 917504, 1704192, 1)`. Platform value 2 is iOS; min OS `0x000e0000` = iOS 14.0; SDK `0x001a0000` = iOS 26.0; tool count 1.
-- Strong dylib load commands (`LC_LOAD_DYLIB`, command `0xc`) include:
-  - `@rpath/PlayFabMultiplayerFramework_iOS.framework/PlayFabMultiplayerFramework_iOS`
-  - `@rpath/HttpClient.framework/HttpClient`
-  - `@rpath/xsapi-c.framework/xsapi-c`
-  - `@rpath/Xal.framework/Xal`
-  - `@rpath/MinecraftSwift.framework/MinecraftSwift`
-  - system frameworks/libraries: AudioToolbox, AVFoundation, CoreFoundation, CoreServices, OpenGLES, Photos, Security, StoreKit, CoreHaptics, Metal, Foundation, MetalKit, WebKit, CoreGraphics, CoreTelephony, SystemConfiguration, QuartzCore, UIKit, CoreText, ImageIO, GameController (weak load), UserNotifications (weak load), AppTrackingTransparency (weak load), plus libobjc.A.dylib, libz.1.dylib, libsqlite3.dylib, libc++.1.dylib, libSystem.B.dylib.
+- `LC_LOAD_DYLIB` includes five embedded frameworks via `@rpath`: PlayFabMultiplayerFramework_iOS, HttpClient, xsapi-c, Xal, and MinecraftSwift.
+- Other linked system libraries/frameworks include UIKit, Foundation, Metal, WebKit, CoreGraphics, CoreFoundation, AVFoundation, AudioToolbox, StoreKit, Security, GameController (weak), UserNotifications (weak), AppTrackingTransparency (weak), libc++, libobjc, libz, sqlite3, and libSystem.
 - `LC_RPATH`: `@executable_path/Frameworks`.
 - `LC_CODE_SIGNATURE`: data offset 309,586,368; size 2,418,976 bytes.
-- This confirms the main executable explicitly links the five observed embedded frameworks via @rpath. It does not yet prove signatures are valid, inspect framework imports, or reveal an available public plugin interface.
-- The parser printed load command names using a compact command; weak dylib loads were printed under the same "DYLIB" label, but command hex `0x80000018` indicates weak load.
-- No IPA modifications, signing, repackaging, SideStore installation, or launch occurred.
-
-Next: inspect each framework executable's CPU type, load commands, dependent dylibs, rpaths, and code-signature range. Then inspect the main app's Objective-C class/selector and exported symbol strings only if useful, without patching the executable.
+- This confirms the main executable explicitly links the five observed embedded frameworks via @rpath. It does not prove signatures are valid or reveal a public plugin interface.
 
 ## Embedded framework Mach-O inspection — 2027-01-01
 
@@ -233,103 +202,81 @@ Observed for every framework:
 - File type `6` = MH_DYLIB (dynamic library).
 - Each has a code-signature load-command range. This indicates an embedded signature blob is referenced, but does not prove cryptographic validity or compatibility after modification.
 
-Per-framework results:
-
-1. HttpClient
-   - 23 load commands.
-   - Self-ID load command: `@rpath/HttpClient.framework/HttpClient`.
-   - Dependencies: Foundation, Security, CoreFoundation, CFNetwork, libSystem.B, libc++, libobjc.
-   - Signature range: offset 5,160,512; size 40,640.
-
-2. MinecraftSwift
-   - 38 load commands.
-   - Self-ID: `@rpath/MinecraftSwift.framework/MinecraftSwift`.
-   - Dependencies include libc++, libSystem.B, CoreFoundation, Foundation, StoreKit, libobjc, Swift runtime libraries; weak links include several Swift libraries; `@rpath/libswift_Concurrency.dylib` is weak-linked.
-   - RPATH: `/usr/lib/swift`.
-   - Signature range: offset 145,440; size 1,488.
-
-3. PlayFabMultiplayerFramework_iOS
-   - 24 load commands.
-   - Self-ID: `@rpath/PlayFabMultiplayerFramework_iOS.framework/PlayFabMultiplayerFramework_iOS`.
-   - Dependencies: libc++, CFNetwork, UIKit, Security, Foundation, libSystem.B, CoreFoundation, libobjc.
-   - RPATHs: `@executable_path/Frameworks`, `@loader_path/Frameworks`.
-   - Signature range: offset 4,119,664; size 32,560.
-
-4. Xal
-   - 32 load commands.
-   - Self-ID: `@rpath/Xal.framework/Xal`.
-   - Dependencies include sqlite3, Network (weak), SystemConfiguration, zlib, AuthenticationServices (weak), CoreGraphics, Foundation, HttpClient, libc++, SafariServices (weak), Security, UIKit, WebKit, libSystem.B, CoreFoundation, libobjc.
-   - RPATHs: `@executable_path/Frameworks`, `@loader_path/Frameworks`.
-   - Signature range: offset 1,775,856; size 14,192.
-
-5. xsapi-c
-   - 26 load commands.
-   - Self-ID: `@rpath/xsapi-c.framework/xsapi-c`.
-   - Dependencies: CFNetwork, UIKit, Foundation, Xal, libc++, HttpClient, Security, libSystem.B, CoreFoundation, libobjc.
-   - RPATHs: `@executable_path/Frameworks`, `@loader_path/Frameworks`.
-   - Signature range: offset 2,042,864; size 16,288.
+Per-framework summary:
+- HttpClient: 23 load commands; depends on Foundation, Security, CoreFoundation, CFNetwork, libSystem.B, libc++, libobjc; signature range offset 5,160,512, size 40,640.
+- MinecraftSwift: 38 load commands; depends on libc++, libSystem.B, CoreFoundation, Foundation, StoreKit, libobjc, Swift runtime libraries; weak-links several Swift libraries including `@rpath/libswift_Concurrency.dylib`; RPATH `/usr/lib/swift`; signature range offset 145,440, size 1,488.
+- PlayFabMultiplayerFramework_iOS: 24 load commands; depends on libc++, CFNetwork, UIKit, Security, Foundation, libSystem.B, CoreFoundation, libobjc; RPATHs `@executable_path/Frameworks`, `@loader_path/Frameworks`; signature range offset 4,119,664, size 32,560.
+- Xal: 32 load commands; depends on sqlite3, weak Network, SystemConfiguration, zlib, weak AuthenticationServices, CoreGraphics, Foundation, HttpClient, libc++, weak SafariServices, Security, UIKit, WebKit, libSystem.B, CoreFoundation, libobjc; RPATHs `@executable_path/Frameworks`, `@loader_path/Frameworks`; signature range offset 1,775,856, size 14,192.
+- xsapi-c: 26 load commands; depends on CFNetwork, UIKit, Foundation, Xal, libc++, HttpClient, Security, libSystem.B, CoreFoundation, libobjc; RPATHs `@executable_path/Frameworks`, `@loader_path/Frameworks`; signature range offset 2,042,864, size 16,288.
 
 Interpretation:
 - The five frameworks are ARM64 dynamic libraries, matching the main executable's ARM64 architecture.
-- The dependency graph confirms Xal depends on HttpClient and xsapi-c depends on both Xal and HttpClient; MinecraftSwift depends on the bundled Swift concurrency dylib (weak link).
-- The main app links the five frameworks by @rpath, but this does not establish a general plugin API or prove a new framework can be loaded without editing the app's load commands / using an existing supported loading mechanism.
+- Xal depends on HttpClient and xsapi-c depends on both Xal and HttpClient.
+- Main app links the five frameworks, but this does not establish a generic plugin API or prove a new framework can be loaded without an existing supported loading mechanism.
 - Signature load-command presence is not signature verification.
 - No IPA extraction, mutation, binary patch, re-signing, repackaging, SideStore installation, or device launch occurred.
-
-Next: inspect app bundle resources/Info.plist for URL schemes, extensions, embedded provisioning/profile and signing metadata; consider public Objective-C runtime metadata/exported symbols only if a safe read-only route is available. Avoid patching Minecraft binary until a concrete supported hook is identified.
 
 ## App Info.plist integration-point inspection — 2027-01-01
 
 User ran a read-only plist/IPA ZIP inspection on the original, untouched Minecraft 1.26.71 IPA.
 
 Observed:
-- `CFBundleURLTypes` has two URL registrations:
+- `CFBundleURLTypes` registers:
   - `com.mojang.minecraftpe`: schemes `fb221094574568058` and `minecraft`.
   - `com.mojang.minecraftpe.xal`: scheme `ms-xal-000000004c17c01a`.
 - `CFBundleDocumentTypes` registers Minecraft World (`com.mojang.minecraftpe.mcworld`), Resource Pack (`com.mojang.minecraftpe.mcpack`), World Template (`com.mojang.minecraftpe.mctemplate`), and Add-on (`com.mojang.minecraftpe.mcaddon`) as Viewer/Owner handlers.
-- No `com.apple.security.application-groups` key was present.
-- No Info.plist keys with `Extension` in their names were found.
-- No `embedded.mobileprovision` member was found in the IPA ZIP.
-- No `.appex/` or `.plugin/` bundle paths were found.
+- No `com.apple.security.application-groups` key, Info.plist extension keys, `.appex/` or `.plugin/` bundles, or `embedded.mobileprovision` member were found in the scanned IPA.
 
 Interpretation:
-- The app declares native document-import handling for existing Bedrock world/resource-pack/template/add-on file types. This is a possible route for supported Bedrock content, not evidence of a general BeMod plugin loader.
-- No app extension/plugin bundle or app-group entitlement key was found in this plist/ZIP scan.
-- Absence of embedded.mobileprovision in this archive does not establish whether the eventual installed/re-signed app will have a valid provisioning profile; SideStore signing behavior is a separate later validation.
-- No plugin entry point, code injection mechanism, or BeMod integration point has been established.
-
-No IPA modification, extraction, signing, packaging, installation, or device launch occurred. Next focused read-only check: scan the main executable's printable strings for a small set of dynamic-loading/plugin-related symbols/terms (`dlopen`, `dlsym`, `NSBundle`, `loadAndReturnError`, `plugin`, `mod`) as a clue only; strings are not proof of executable call paths.
+- Standard Bedrock content import is declared; this is not a general BeMod plugin loader.
+- Absence of an embedded profile in the archive does not establish whether the eventual installed/re-signed app will have a valid profile.
+- No plugin entry point or code-injection mechanism has been established.
 
 ## Main executable printable-string clue scan — 2027-01-01
 
 User ran a read-only Python printable-ASCII string scan over the main executable, filtering for `dlopen`, `dlsym`, `NSBundle`, `loadAndReturnError`, `plugin`, and `mod`.
 
 Observed:
-- No clear matches for `dlopen`, `dlsym`, `NSBundle`, or `loadAndReturnError` appeared in the output.
-- The broad substring `mod` produced many unrelated false positives (e.g. `model`, `module`, `Modulus`, language/Unicode metadata, graphics/game modes, and V8 module internals).
+- No clear matches for `dlopen`, `dlsym`, `NSBundle`, or `loadAndReturnError` appeared.
+- Broad substring `mod` produced unrelated false positives (model, module, Modulus, language/Unicode metadata, graphics/game modes, and V8 module internals).
 - No clear generic native plugin-loader string was identified.
 
-Interpretation and limits:
-- This printable-string scan provides no positive evidence of a generic native plugin loader or a named dynamic-loading API in the main executable.
-- It is not proof those APIs are absent: imports may be indirect, stripped, statically linked, or represented without these strings. A string occurrence would not prove a reachable call path either.
-- The output includes extensive V8 JavaScript/WebAssembly module runtime strings; these are not evidence that native iOS frameworks or Java JAR mods can be loaded.
-- Do not pursue broad `mod` substring scans further. No reason to inspect unrelated engine strings.
-- No IPA modification, signing, repackaging, install, or launch occurred.
+Interpretation:
+- No positive evidence of a generic native plugin loader was found. This scan cannot prove the APIs are absent.
+- V8 JavaScript/WebAssembly module strings are not evidence that native iOS frameworks or Java JAR mods can be loaded.
+- Do not continue broad `mod` substring scans.
 
-Current practical conclusion: a generic native MOD-loading hook remains unconfirmed. Prioritize a supported integration route through Bedrock's existing pack/document import mechanisms or a controlled app-code integration strategy; do not patch binaries speculatively.
+## Architecture decision — BeMod bridge (2027-01-01)
 
-## Architecture decision discussion — creating our own Minecraft connection point (2027-01-01)
+If Minecraft has no suitable existing generic MOD entry point, BeMod needs a bridge/connection point that Minecraft can actually invoke. Merely placing a framework in the app bundle does not make it load.
 
-User correctly raised that, if Minecraft has no existing generic MOD/plugin entry point, the project may need to create one itself.
+Separate the design into:
+1. Entry point/loader: supported Bedrock Script API/pack route for the first proof, or a deliberately engineered native app hook if necessary.
+2. BeMod Bridge API: lifecycle, UI actions, world/player context, events, permissions, and package management.
+3. MOD adapters/runtimes: Bedrock pack/script support first; other runtimes later as distinct implementations. Java Simple Voice Chat JAR is not directly executable by Bedrock/iOS.
 
-Decision / architecture framing:
-- Yes: BeMod needs a defined bridge/connection point between Minecraft and the BeMod manager/runtime if no suitable existing hook exists.
-- A bridge is not created merely by placing a framework in `Frameworks/`. Minecraft must actually load/call it, and the bridge must expose game lifecycle, UI, player/world context, events, and permitted capabilities.
-- Separate three layers:
-  1. **Entry point / loader**: how Minecraft starts BeMod code (existing supported Script API/pack route, or a deliberately engineered native hook).
-  2. **Bridge API**: stable interface for lifecycle, UI actions, world/player events, permissions, and file/package management.
-  3. **MOD adapters/runtimes**: Bedrock add-on/script support first; later distinct adapters for native iOS extensions or any Java-compatibility layer. Java Simple Voice Chat JAR is not directly executable by Bedrock/iOS and requires a substantial compatibility/protocol/audio bridge.
-- Candidate low-risk first experiment: a Bedrock add-on/resource-pack prototype using supported Bedrock Script API and resource-pack UI capabilities, if supported by the exact target Minecraft build. This can validate pack import, script lifecycle/events, and in-game UI feasibility without modifying the main executable. It will not provide arbitrary native code execution or unrestricted filesystem access.
-- If the desired always-visible top-left Settings and top-right MOD buttons cannot be implemented with supported pack/UI facilities, a native app-level hook may be required. Since the Minecraft source code is not available in this project, that would require careful binary-level engineering or another legitimate integration route, and may be fragile across updates and signing. Do not claim feasibility until a minimal proof is built and launched.
-- Do not jump to binary patching yet. First verify exact-version Bedrock Script API and UI extension capabilities and implement a tiny proof-of-concept pack; keep the bridge API designed so a later native loader can replace the prototype backend.
-- Preserve user's staged verification rule: one change at a time, test/import/start Minecraft after each stage, and record evidence. No IPA mutation, signing, installation, or launch has happened yet.
+Do not patch the Minecraft executable speculatively. First test the exact target version's supported Bedrock scripting and UI capabilities. If those cannot provide the required in-game controls, reassess native integration with explicit proof and signing constraints.
+
+## First functional MOD decision — F3-style debug overlay (2027-01-01)
+
+User agreed to use a real functional MOD as the first end-to-end proof, rather than only displaying that a package was recognized.
+
+Initial MOD concept: **BeMod Debug**, a Java-F3-inspired in-game debug overlay. Candidate first features, subject to API availability in the exact Minecraft version:
+- player coordinates (X/Y/Z);
+- facing direction;
+- current dimension;
+- player health;
+- an in-game show/hide toggle.
+
+**Visibility control is a required part of the first MOD**, not an optional polish item. The overlay must start in a predictable state and be switchable by the player during gameplay; choose a practical normal control (for example a configurable key/button or an in-game UI toggle supported by the chosen Bedrock API). Do not claim keyboard controls work on iOS until tested. The feature must be verified in a live world: values update correctly, toggle hides the overlay, and toggle shows it again.
+
+Build and test this MOD as a standalone Bedrock prototype first, then connect it to BeMod's package/bridge architecture. This validates real functionality and gives the bridge a first concrete MOD adapter. Do not confuse this prototype with proof that native MODs or Java mods can run.
+
+Suggested sequence:
+1. Verify Script API/UI capabilities available to Minecraft Bedrock 1.26.71 on iOS.
+2. Implement the smallest debug overlay with a player-controlled show/hide mechanism.
+3. Import it into the target Minecraft app and test values and both toggle directions.
+4. Only after this works, make it the first MOD managed through BeMod.
+5. Continue the one-feature-at-a-time workflow and record exact evidence.
+
+Status: decision agreed; no BeMod Debug implementation, IPA integration, installation, or in-game test has yet been performed.
