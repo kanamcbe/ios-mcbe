@@ -19,13 +19,7 @@ let package = Package(
         .target(name: "BeModCore"),
         .target(
             name: "BeModBootstrap",
-            dependencies: ["BeModBootstrapEntry"],
-            linkerSettings: [
-                .unsafeFlags([
-                    "-Xlinker", "-install_name",
-                    "-Xlinker", "@rpath/BeModBootstrap.framework/BeModBootstrap"
-                ], .when(platforms: [.iOS]))
-            ]
+            dependencies: ["BeModBootstrapEntry"]
         ),
         .target(
             name: "BeModBootstrapEntry",
