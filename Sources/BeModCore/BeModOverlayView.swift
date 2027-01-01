@@ -29,7 +29,7 @@ public final class BeModOverlayView: UIView {
         configureButton(settingsButton, title: "Settings", accessibilityLabel: "Open Settings")
         configureButton(toggleButton, title: "Be", accessibilityLabel: "Toggle BeMod menu")
         panelView = BeModMenuPanelView(store: settingsStore, onClose: { [weak self] in
-            self?.panelView.isHidden = true
+            self?.closePanel()
         }, onSettingsChanged: { [weak self] settings in
             guard let self else { return }
             self.settings = settings
@@ -130,6 +130,15 @@ public final class BeModOverlayView: UIView {
 
     @objc private func toggleMenu() {
         activate(.toggleOverlay)
+    }
+
+    /// Closing a page returns the floating controls to their collapsed state.
+    /// This keeps the close action consistent with the overlay's initial state.
+    private func closePanel() {
+        panelView.isHidden = true
+        model = BeModOverlayModel(isExpanded: false)
+        setNeedsLayout()
+        layoutIfNeeded()
     }
 
     private func activate(_ action: BeModOverlayAction) {
