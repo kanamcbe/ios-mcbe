@@ -1,1 +1,238 @@
 # Development log
+
+## 2027-01-01 — Clean foundation started
+
+### Repository state before changes
+- Repository: `kanamcbe/ios-mcbe`
+- Base branch: `main`
+- Base commit: `fa46ac44ba7fc1caf34cf1f5ca57fa13ca6449c1`
+- Initial contents: README.md only.
+- Working branch: `work/initial-foundation`
+
+### Changes committed
+- Updated README with project purpose, boundaries, and build command.
+- Added architecture boundaries and staged acceptance plan.
+- Added this chronological development log.
+- Added a Swift Package with a portable `BeModCore` target.
+- Added a MOD manifest model with identifier, metadata, and safe-entrypoint validation.
+- Added unit tests for valid metadata, invalid identifiers, unsupported format versions,
+  unsafe entrypoints, JSON round-tripping, and validated JSON decoding.
+- Added a validated manifest decoder and made omitted `formatVersion` default to version 1.
+  A test exposed that synthesized Codable decoding did not apply the initializer default;
+  a custom decoder was added to fix that.
+- Added ZIP central-directory inspection before extraction, including path traversal,
+  absolute path, duplicate path, encrypted entry, symlink, unsupported compression,
+  entry count, archive size, expanded size, and compression-ratio checks.
+- Added eight archive-inspection tests.
+- Added a macOS GitHub Actions workflow to run `swift test`.
+
+### Verification status
+- GitHub branch creation: successful.
+- GitHub file writes: successful.
+- Local Swift 6.2.1 / Linux validation: **passed**; the current manifest and ZIP-inspector core plus 15 XCTest cases were compiled and run in an isolated Swift package. Result: 15 tests, 0 failures. This validates the core logic on Linux, not an Apple-platform build. The test sources were recreated from the branch contents in the isolated package.
+- GitHub Actions: two attempts ended `cancelled` before exposing any step logs; the workflow is active, but no CI pass is claimed.
+- IPA integration: not run.
+- iPhone installation / startup: not run.
+- In-game behavior: not tested.
+
+### Important scope note
+The manifest's `ModKind` values are package declarations only. No native, WASM,
+Java, Bedrock add-on, or other payload runtime is implemented by this milestone.
+The architecture document records why those formats need separate adapters.
+
+### Next step
+Next: add a controlled extraction/staging layer that rechecks local ZIP headers and writes only validated files into an app-owned staging directory. Do not treat archive metadata inspection as extraction or installation. Continue investigating GitHub Actions cancellation; do not claim IPA or iPhone validation.
+
+
+## 2027-01-01 — Persistent handoff and a-Shell integration planning
+
+- Added `docs/PROJECT_MEMORY.md` as the durable project handoff covering goals,
+  device/tool constraints, verified IPA observations, a-Shell inspection workflow,
+  signing caveats, current blockers, and milestone reporting requirements.
+- Updated README to point to the handoff.
+- Confirmed the repository's active branch and latest commits through GitHub.
+- A separate memo repository was not created because the connected GitHub actions
+  available in this session do not expose repository creation. The handoff is kept
+  inside the implementation repository instead, so it is versioned alongside code.
+- No local IPA bytes were available to this session; no IPA integration or signing
+  was performed during this documentation step.
+
+
+## 2027-01-01 — Read-only inspection of user's Minecraft IPA
+
+- User confirmed the IPA in `~/Documents`: `Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa` (674M).
+- User ran a Python `zipfile` + `plistlib` read-only inspection in a-Shell.
+- Observed app bundle: `minecraftpe.app`; executable: `minecraftpe`; bundle ID:
+  `com.mojang.minecraftpe`; app version: `1.26.71`; minimum OS: `14.0`.
+- Observed embedded frameworks: `xsapi-c.framework`, `MinecraftSwift.framework`,
+  `PlayFabMultiplayerFramework_iOS.framework`, `Xal.framework`, and
+  `HttpClient.framework`.
+- No IPA bytes were uploaded to the assistant; no extraction, binary inspection,
+  modification, signing, repackaging, SideStore install, or device launch occurred.
+- Full exact command and output are preserved in `docs/PROJECT_MEMORY.md`.
+- Next: read-only inspection of framework metadata and Mach-O architecture/load
+  commands using tools available in a-Shell; preserve the original IPA.
+
+
+## 2027-01-01 — Framework metadata and Mach-O magic inspection
+
+- User ran a second read-only Python ZIP/Info.plist inspection in a-Shell.
+- Observed one loose dynamic library: `libswift_Concurrency.dylib`.
+- Captured bundle identifiers, executable names, minimum OS versions, and SDK
+  metadata for all five embedded frameworks:
+  - HttpClient: `com.microsoft.libhttpclient`, min iOS 14.0.
+  - MinecraftSwift: `com.mojang.minecraftpe.minecraftswift`, min iOS 14.0.
+  - PlayFabMultiplayerFramework_iOS: `Microsoft.PlayFabMultiplayer`, min iOS 12.0,
+    iPhoneOS 17.5 / Xcode 15.4 metadata.
+  - Xal: `com.microsoft.Xal`, min iOS 11.0, iPhoneOS 26.2 / Xcode 26.3 metadata.
+  - xsapi-c: `com.microsoft.xsapi-c`, min iOS 12.0, iPhoneOS 26.2 / Xcode 26.3 metadata.
+- The first four bytes of the app executable and five framework executables were
+  all `cffaedfe`, consistent with 64-bit Mach-O magic. This does not identify
+  CPU architecture slices or validate dependencies/signatures.
+- Full output and exact command were added to PROJECT_MEMORY.md.
+- No IPA modifications, framework injection, signing, repackaging, installation,
+  or launch were performed.
+- Next: inspect Mach-O architecture/load commands and signature metadata with
+  available a-Shell tooling, then select a safe integration strategy.
+
+
+## 2027-01-01 — a-Shell Mach-O tooling check
+
+- User attempted `which otool`, `which llvm-objdump`, and `which file`; a-Shell reported `which: command not found`. This only confirms the `which` utility is missing, not necessarily the queried tools.
+- Python `importlib.util.find_spec('lief')` returned `False`; `lief` is not installed.
+- No package was installed and the IPA was not modified.
+- Next: parse Mach-O 64-bit headers/load commands using Python standard library directly from the IPA ZIP.
+
+
+## 2027-01-01 — Main executable Mach-O header check
+
+- User ran a one-line Python command in a-Shell against the IPA's main executable.
+- Observed CPU type `0x100000c` (ARM64), file type `2` (MH_EXECUTE), and 52 load commands.
+- Python `shutil.which` returned `None` for `otool`, `llvm-objdump`, and `file`.
+- Main executable size: 312,005,344 bytes.
+- This did not yet parse individual load commands or framework architectures.
+- IPA remains untouched; no extraction, modification, signing, repackaging, installation, or launch.
+- Exact command/output and caveats recorded in PROJECT_MEMORY.md.
+- Next: parse load commands with Python standard library.
+
+## 2027-01-01 — Main executable load commands
+
+- User ran a Python standard-library Mach-O load-command parser against the Minecraft main executable.
+- Confirmed iOS build platform, minimum OS iOS 14.0, SDK iOS 26.0.
+- Confirmed `@executable_path/Frameworks` rpath.
+- Confirmed main executable links the five embedded frameworks using @rpath: PlayFabMultiplayerFramework_iOS, HttpClient, xsapi-c, Xal, MinecraftSwift.
+- Also listed system dependencies including UIKit, Foundation, Metal, WebKit, AVFoundation, OpenGLES and others; GameController, UserNotifications, AppTrackingTransparency were weak-linked.
+- Found code-signature blob range: offset 309,586,368, size 2,418,976 bytes. This is presence metadata only, not cryptographic signature validation.
+- No IPA modification, signing, repackaging, install, or launch occurred.
+- Full output is retained in PROJECT_MEMORY.md.
+- Next: inspect each embedded framework's Mach-O header and load commands.
+
+## 2027-01-01 — Embedded framework Mach-O inspection
+
+- User ran a read-only Python Mach-O parser against the five embedded framework binaries.
+- All five are ARM64 (`0x100000c`) and MH_DYLIB (file type 6).
+- Captured each framework's load-command count, dependencies, rpaths, and code-signature data range.
+- Important dependency edges: Xal loads HttpClient; xsapi-c loads Xal and HttpClient; MinecraftSwift weak-links the app's `libswift_Concurrency.dylib`.
+- Signature command ranges exist, but no cryptographic signature validation was performed.
+- Full per-framework details are in PROJECT_MEMORY.md.
+- No IPA changes, signing, packaging, install, or launch.
+- Next: inspect app metadata/resources and available extension/plugin integration points read-only; do not patch the executable without a viable hook.
+
+## 2027-01-01 — Info.plist integration-point inspection
+
+- User inspected the original IPA's app Info.plist and ZIP member names.
+- URL schemes: Facebook-style app scheme, `minecraft`, and XAL authentication scheme `ms-xal-000000004c17c01a`.
+- Registered document types: `.mcworld`, `.mcpack`, `.mctemplate`, `.mcaddon` via their UTIs.
+- No app-group key, Extension-named Info.plist key, embedded.mobileprovision archive member, .appex bundle, or .plugin bundle found.
+- This confirms Bedrock document import declarations, not a generic plugin loader.
+- No IPA mutation/sign/install/launch.
+- Next targeted read-only clue search: main executable printable strings for dynamic-loading and plugin-related terms.
+
+## 2027-01-01 — Main executable string clue scan
+
+- User scanned printable strings in the original main executable for dynamic-loading and plugin terms.
+- No clear `dlopen`, `dlsym`, `NSBundle`, or `loadAndReturnError` strings appeared.
+- Broad `mod` matches were mostly unrelated model/module/Modulus/graphics mode/V8 internals; these are false positives for native mod loading.
+- This is weak negative evidence only, not proof the APIs are absent; stripped/indirect references may not appear as strings.
+- V8 JS/Wasm module support is not native iOS plugin support.
+- No IPA mutation/sign/install/launch.
+- Stop broad string scans. Next work should focus on a concrete supported Bedrock pack integration path or a controlled app-code hook, not speculative binary patching.
+
+## 2027-01-01 — Architecture decision: create our own connection point
+
+- User raised the key architectural possibility: we may need to create our own Minecraft↔BeMod connection point rather than search indefinitely for a pre-existing generic plugin loader.
+- Agreed: BeMod requires an entry-point/loader, a stable bridge API, and separate MOD runtime adapters. Merely adding a framework does not make Minecraft call it.
+- First investigate a low-risk Bedrock Script API + resource-pack UI proof of concept for the exact target version. This can validate supported pack/script hooks, but cannot provide arbitrary native code or unrestricted filesystem access.
+- If supported pack UI cannot provide the requested persistent top-corner buttons or manager behavior, consider a native app-level hook only after feasibility research; no Minecraft source is available, and binary patching is high-risk/update-fragile.
+- Keep Java Simple Voice Chat as a later, separate compatibility project; a Java JAR cannot simply be loaded by Bedrock iOS.
+- No IPA modification, signing, install, or launch. Continue one-feature-at-a-time with verification after each stage.
+
+## 2027-01-01 — Stable item-use trigger candidate identified
+
+- Targeted official Microsoft Learn search found stable `world.afterEvents.itemUse`, which fires when a player successfully uses an item.
+- This provides a better candidate than pre-release chat-send hooks for a dedicated BeMod controller item. The controller can dispatch to Debug visibility toggle or ModMenu form.
+- Avoid ordinary-item hijacking; define a dedicated controller item and validate its custom-item definition, event payload, and iOS touch interaction.
+- Current server module docs list stable 2.11.0 as available by Minecraft 1.26.60; 1.26.71 is newer, but actual iOS pack load remains untested.
+- No code, pack, IPA modification, signing, installation, or in-game test yet.
+- Next: inspect exact event payload/custom-item requirements, implement minimal behavior pack, validate syntax, then ask user to import and test one step at a time.
+
+
+## 2027-01-01 — Product definition corrected: native Bedrock MOD framework
+
+- User clarified that BeMod must be a genuine Bedrock iOS MOD framework, not a resource-pack/behavior-pack manager.
+- Explicit target examples: a Bedrock-native Simple Voice Chat-like MOD and performance/optimization MODs, plus other game-function MODs. The voice feature is to be implemented for Bedrock; simply loading the Java Simple Voice Chat JAR is not the goal or a sufficient solution.
+- Java Edition JAR compatibility remains a separate desired runtime. Keep Bedrock-native MODs, Java compatibility, and Bedrock add-on/pack support as distinct categories.
+- ModMenu must manage actual runtime MODs, including configuration and enable/disable where lifecycle permits.
+- Pack/Script API prototypes may be used for narrow experiments only; they do not satisfy the target framework by themselves.
+- Revisit architecture around a real Minecraft↔BeMod native integration point, bridge/API, MOD ABI/runtime, lifecycle, permissions, and manager. Research iOS signing/loading constraints before implementation claims.
+- No code, IPA patch, signing, installation, or in-game verification was performed in this milestone.
+- Next: feasibility assessment for a native Bedrock integration point and smallest native MOD proof of concept; separately scope voice-chat networking/audio and optimization hooks.
+
+
+## 2027-01-01 — BeMod Voice Chat must interoperate with Java Simple Voice Chat
+
+- User clarified that Bedrock-native BeMod Voice Chat must communicate with existing Java Edition Simple Voice Chat users in both directions.
+- Required: Bedrock-to-Java transmit, Java-to-Bedrock receive, proximity audio, mute/deafen, and per-player volume.
+- Official SVC FAQ says the existing mod does not support Bedrock; voice uses a separate UDP setup (default commonly 24454). This is a protocol/client interoperability task, not a simple Bedrock add-on.
+- Evaluate both a native SVC-compatible client adapter and a server-side gateway. Sonus advertises SVC protocol support plus a WebRTC browser frontend; determine whether its supported WebRTC interface can be used from iOS BeMod without requiring Java users to change clients.
+- SVC project listing reports ARR; do not copy/repackage its code without permission. Protocol compatibility and code reuse are separate issues.
+- No voice feature implementation or interoperability test has occurred.
+- Sources: https://dev.modrepo.de/minecraft/voicechat/faq ; https://dev.modrepo.de/minecraft/voicechat/wiki/server_setup ; https://modrinth.com/mod/simple-voice-chat ; https://github.com/MinceraftMC/Sonus
+
+
+## 2027-01-01 — iOS native Bedrock MOD feasibility research
+
+- Added `docs/IOS_NATIVE_MOD_FEASIBILITY.md` covering the four requested areas: native MOD feasibility, Minecraft↔BeMod integration, iOS signing/sandbox constraints, and module load/disable/settings lifecycle.
+- Updated `docs/ARCHITECTURE.md` to make the product definition explicit: BeMod is a genuine Bedrock iOS MOD framework, not merely an Add-On/resource-pack manager.
+- Main technical conclusion: a separate sandboxed BeMod app cannot simply inject into or access stock Minecraft's process. The leading hypothesis is an embedded, version-pinned Minecraft-side integration shim that calls a BeMod host. This call path is not yet proven.
+- An embedded interpreted/WASM runtime is a candidate for user modules, but it still depends on a working game bridge and limited host API. Downloaded native dylibs are not the default plan because iOS code-signing/library-validation rules constrain executable loading.
+- Clarified lifecycle states: discovered, validated, installed, enabled, loaded, running, failed/blocked. ModMenu must reflect real host state. Native unload/hot-disable is not promised; restart may be required.
+- Sources reviewed: Apple Platform Security (code signing and dynamic libraries), Apple shared-data/App Groups documentation, Apple provisioning-profile and App Store executable-code rules, Microsoft Bedrock documentation, and community iOS native Bedrock compiler guidance.
+- This is desktop research plus historical user-reported read-only IPA observations. No new IPA inspection was performed in this step. No source code for a loader was written; no IPA was patched, re-signed, installed or launched; no in-game test occurred.
+- Next proof sequence: identify a concrete call path → prove a harmless embedded host call → prove one verified game callback → implement one toy module lifecycle → connect ModMenu.
+- Research commit: `87c96efd9ac63fb7a892bb6058f7b2b3ba8c83ee`
+- Architecture commit: `ceb7f38d055d501e83f15a6c996135e4b552e7c7`
+
+
+## 2027-01-01 — Important feasibility correction: non-jailbroken Minecraft injection precedent
+
+- Follow-up research found HynisLoader (https://github.com/HynisDev/HynisLoader), a public Minecraft Bedrock iOS project.
+- Its README documents both a jailbreak tweak route and a non-jailbroken route that injects a dylib into Minecraft before installation (TrollFools or modified IPA + sideload/re-sign).
+- This is concrete evidence that native Minecraft-side modification is not categorically impossible on every non-jailbroken iOS setup. It corrects any overly broad interpretation of the earlier sandbox/signing discussion.
+- Scope is limited: HynisLoader redirects RenderDragon renderer-file loading; it is not a general MOD loader and does not prove arbitrary module loading, post-install dylib downloads, or compatibility with iPhone 16e / iOS 27.2.1 / Minecraft 1.26.71.
+- Updated `docs/IOS_NATIVE_MOD_FEASIBILITY.md` to include this precedent and make pre-install IPA injection a serious candidate for BeMod's first integration proof.
+- New research commit: `4a4e41ae7f82456374fb47f67830622c60ee4c08`
+- No IPA was modified or installed in this step; no device test was performed.
+
+
+## 2027-01-01 — Source-level review of HynisLoader / HyniSign
+
+- Retrieved and reviewed HynisLoader Tweak.x, Makefile, libhynisloader.plist, ZipHandler.m/.h, control, and README from its public main branch.
+- Confirmed HynisLoader's actual core mechanism: Logos %ctor installs a fishhook rebinding for fopen(). The hook redirects selected RenderDragon data/renderer file reads to matching files in active global resource packs. Pack lookup scans manifests and directory / ZIP / MCPACK content and caches results.
+- Confirmed this is a narrow file-I/O interception feature. It does not provide a generic Bedrock game-event API, MOD ABI, arbitrary module loader, or ModMenu lifecycle.
+- Important unresolved packaging detail: source Tweak.x includes <substrate.h>, uses Logos %ctor, Theos tweak.mk, and Debian control declares Depends: mobilesubstrate. The README separately documents non-jailbroken dylib injection. Before using its release as a jailed template, inspect the exact release artifact's dependencies/load commands and determine how the standalone build handles Substrate. Do not assume the jailbreak package and sideload dylib are interchangeable.
+- Reviewed HyniSign companion source (vanhoof/HyniSign). It uses fishhook to rebind selected Security.framework calls and remove the original kSecAttrAccessGroup from keychain queries/attributes, addressing a re-signing entitlement mismatch. Its README explicitly says it does not sign/install the IPA or bypass App Attest / DeviceCheck.
+- HyniSign documents an @executable_path standalone dylib build and injection during IPA patching or signing. Its stated test matrix is iPadOS 26.4.2 / Minecraft 1.26.13 / Sideloadly, not this user's iPhone 16e / iOS 27.2.1 / Minecraft 1.26.71.
+- BeMod takeaway: study symbol rebinding as a possible narrow in-process hook technique, but build our own minimal shim and verified game bridge. Renderer fopen hook does not prove access to tick/player/render/audio APIs. HyniSign's keychain adaptation is a separate, failure-driven compatibility topic.
+- No source code was copied. No IPA was modified, built, re-signed, installed, or launched; no device test was performed.
+- Sources: https://github.com/HynisDev/HynisLoader ; https://github.com/vanhoof/HyniSign
