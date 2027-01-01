@@ -1,0 +1,88 @@
+# Direct Minecraft integration status
+
+Date: 2027-01-01
+Branch: `work/initial-foundation`
+
+## Goal
+
+The primary path is direct integration into the user's Minecraft Bedrock iOS app.
+A separate test app is not the product target. The first acceptance milestone is
+a BeMod image-load marker inside the Minecraft process; the next is one verified,
+harmless Minecraft callback. No Minecraft API or MOD runtime is claimed yet.
+
+## Read-only observations from the user's local IPA
+
+Target archive:
+`Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa`
+
+- App executable: `Payload/minecraftpe.app/minecraftpe`
+- Bundle ID: `com.mojang.minecraftpe`; version 1.26.71; minimum iOS 14.0.
+- Main executable is ARM64 Mach-O, with 52 load commands.
+- Existing rpath: `@executable_path/Frameworks`.
+- Existing embedded frameworks: HttpClient, MinecraftSwift,
+  PlayFabMultiplayerFramework_iOS, Xal, and xsapi-c.
+- The load-command area ends at file offset `0x18f0`. The user verified that
+  bytes through `0xbfff` are zero; the first `__TEXT,__text` section begins at
+  `0xc000`. This suggests header padding may be sufficient for an additional
+  load command, but it is not yet a proof that patching is safe.
+- The executable's CodeDirectory reports version `0x20400`, SHA-256 hashes,
+  4-KiB code pages, and a code limit of 309,586,368 bytes.
+- The archive contains outer and nested-framework CodeResources files but no
+  `embedded.mobileprovision` member.
+
+These are user-run, read-only inspections. The assistant has not received the IPA
+bytes. No binary has been patched, signed, repackaged, installed, or launched.
+
+## Platform constraints
+
+Apple documents that iOS supports embedded third-party framework bundles, but
+not ordinary standalone third-party dylibs. Dynamically linked third-party code
+must satisfy iOS code-signing policy, including Team ID compatibility with the
+main executable. See:
+
+- https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- https://developer.apple.com/library/archive/documentation/Security/Conceptual/CodeSigningGuide/Procedures/Procedures.html
+- https://support.apple.com/guide/security/app-code-signing-process-sec7c917bf14/web
+
+Therefore, do not treat a loose `.dylib` copied into the app as a supported
+solution. The intended packaging target is an embedded `.framework`, signed
+consistently with the re-signed Minecraft app. SideStore capability and this
+specific app's install/launch success remain unverified.
+
+## Bootstrap source added
+
+- `Sources/BeModBootstrapEntry/BeModBootstrapEntry.c`: C image constructor
+  emits `[BeMod] native image constructor executed` using Apple's unified log
+  on Apple platforms. It also sets a process-local atomic load marker.
+- `Sources/BeModBootstrapEntry/include/BeModBootstrapEntry.h`: C interface
+  exposing the marker as a link anchor.
+- `Sources/BeModBootstrap/Bootstrap.swift`: Swift explicit initializer checks
+  the C marker before reporting initialization.
+- `Package.swift`: the dynamic bootstrap product includes both Swift and C
+  targets so the constructor object is referenced by the Swift target.
+
+GitHub writes were fetched back and verified. This is source-level verification
+only. No Apple-platform build has been run. The Swift Package dynamic product
+has not yet been proven to produce the exact iOS `.framework` bundle required
+for embedding; framework packaging, install name, exported symbols, and signing
+are still open work.
+
+## Next actions
+
+1. Build the C/Swift bootstrap for iOS ARM64 with an Apple toolchain.
+2. Package it as a proper `BeMod.framework` (not a loose dylib); inspect its
+   Mach-O file type, `LC_ID_DYLIB`, dependencies, exported symbols, and minimum OS.
+3. Verify the framework's signature can be aligned with the main app's signing
+   identity through the actual SideStore signing path.
+4. Only then prepare a copy of the IPA and test the main executable dependency
+   patch. Preserve the original archive.
+5. Verify installation and launch before claiming the constructor ran in Minecraft.
+
+## Explicitly not done
+
+- No `LC_LOAD_DYLIB` command has been inserted.
+- No IPA or executable has been modified.
+- No BeMod iOS framework has been built.
+- No code signing or SideStore install has been attempted.
+- No Minecraft process marker, callback, MOD lifecycle, or ModMenu has been
+  verified.
