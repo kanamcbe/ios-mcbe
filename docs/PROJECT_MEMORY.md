@@ -361,3 +361,28 @@ Required product direction:
 Architecture must be revisited around a real Minecraft↔BeMod integration point, native Bedrock bridge/runtime, MOD ABI/API, lifecycle and permissions, and ModMenu. Investigate feasible iOS integration and signing constraints before claiming this can be injected/loaded. Voice chat needs its own audio, networking, player identity/session and server protocol design. Optimization MODs need access to relevant engine/render/world hooks; Script API-only approximations must not be presented as native optimization mods.
 
 Immediate consequence: pause treating the Behavior Pack Debug/ModMenu prototype as the main implementation path. It may still serve as a limited API experiment, but first produce a feasibility/architecture plan for true Bedrock-native MOD loading and one minimal native MOD proof of concept. Keep all milestones evidence-based; no implementation, IPA patch, signing, install, or in-game success is claimed by this clarification.
+
+
+## BeMod Voice Chat interoperability requirement — 2027-01-01
+
+User explicitly requires BeMod Voice Chat to communicate bidirectionally with players using the existing Java Edition Simple Voice Chat mod, not merely provide Bedrock-only voice chat.
+
+Required product behavior:
+- Bedrock iOS player can transmit voice to Java players using Simple Voice Chat.
+- Bedrock iOS player can receive Java Simple Voice Chat players' voice.
+- Proximity/spatial audio, mute/deafen, per-player volume, and voice settings remain BeMod features.
+- Preserve compatibility with existing Simple Voice Chat server deployments where technically possible; do not require every Java player to install a new client unless unavoidable and clearly disclosed.
+
+Technical constraints discovered in official/community documentation:
+- Simple Voice Chat is Java Edition-only; its FAQ explicitly says Bedrock Edition is not supported by the existing mod. Both the Java client and server side need compatible SVC components for normal SVC client features; default voice transport uses a separate UDP port (commonly 24454), not Minecraft's ordinary game connection.
+- Therefore BeMod must implement a Bedrock-side client/interoperability adapter, including SVC-compatible handshake/session, packet formats, codec/audio framing, authentication/encryption, and spatial/mute behavior as appropriate to the target SVC version. Do not assume implementing UDP alone gives compatibility.
+- Investigate an interoperability gateway approach as an alternative to direct SVC protocol implementation. Sonus is an existing server/proxy-side project advertising Simple Voice Chat protocol support and a WebRTC-based web frontend; evaluate whether a supported WebRTC endpoint could serve BeMod iOS while Java players continue using SVC. This is research only; do not claim Sonus already supports BeMod or Bedrock clients.
+- Simple Voice Chat project listing reports ARR licensing. Do not copy or redistribute its implementation code without permission. Implement against documented/legitimately available protocol specifications and respect its license/terms; verify exact source/license before any code reuse.
+
+Research sources:
+- Simple Voice Chat FAQ: https://dev.modrepo.de/minecraft/voicechat/faq (states Java-only / not Bedrock)
+- Simple Voice Chat server setup: https://dev.modrepo.de/minecraft/voicechat/wiki/server_setup (separate UDP setup)
+- Simple Voice Chat project listing: https://modrinth.com/mod/simple-voice-chat (features and licensing metadata)
+- Sonus interoperability project: https://github.com/MinceraftMC/Sonus (advertises Simple Voice Chat protocol and WebRTC browser support)
+
+Status: interoperability requirement accepted; no voice capture, codec, networking, SVC protocol adapter, gateway integration, or device test has been implemented. Next research: inspect Sonus/WebRTC integration and official SVC protocol documentation/versioning, then choose a feasible bridge architecture before writing audio code.
