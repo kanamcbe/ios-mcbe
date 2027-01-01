@@ -299,3 +299,21 @@ Interpretation:
 - No plugin entry point, code injection mechanism, or BeMod integration point has been established.
 
 No IPA modification, extraction, signing, packaging, installation, or device launch occurred. Next focused read-only check: scan the main executable's printable strings for a small set of dynamic-loading/plugin-related symbols/terms (`dlopen`, `dlsym`, `NSBundle`, `loadAndReturnError`, `plugin`, `mod`) as a clue only; strings are not proof of executable call paths.
+
+## Main executable printable-string clue scan — 2027-01-01
+
+User ran a read-only Python printable-ASCII string scan over the main executable, filtering for `dlopen`, `dlsym`, `NSBundle`, `loadAndReturnError`, `plugin`, and `mod`.
+
+Observed:
+- No clear matches for `dlopen`, `dlsym`, `NSBundle`, or `loadAndReturnError` appeared in the output.
+- The broad substring `mod` produced many unrelated false positives (e.g. `model`, `module`, `Modulus`, language/Unicode metadata, graphics/game modes, and V8 module internals).
+- No clear generic native plugin-loader string was identified.
+
+Interpretation and limits:
+- This printable-string scan provides no positive evidence of a generic native plugin loader or a named dynamic-loading API in the main executable.
+- It is not proof those APIs are absent: imports may be indirect, stripped, statically linked, or represented without these strings. A string occurrence would not prove a reachable call path either.
+- The output includes extensive V8 JavaScript/WebAssembly module runtime strings; these are not evidence that native iOS frameworks or Java JAR mods can be loaded.
+- Do not pursue broad `mod` substring scans further. No reason to inspect unrelated engine strings.
+- No IPA modification, signing, repackaging, install, or launch occurred.
+
+Current practical conclusion: a generic native MOD-loading hook remains unconfirmed. Prioritize a supported integration route through Bedrock's existing pack/document import mechanisms or a controlled app-code integration strategy; do not patch binaries speculatively.
