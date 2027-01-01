@@ -317,3 +317,19 @@ Interpretation and limits:
 - No IPA modification, signing, repackaging, install, or launch occurred.
 
 Current practical conclusion: a generic native MOD-loading hook remains unconfirmed. Prioritize a supported integration route through Bedrock's existing pack/document import mechanisms or a controlled app-code integration strategy; do not patch binaries speculatively.
+
+## Architecture decision discussion — creating our own Minecraft connection point (2027-01-01)
+
+User correctly raised that, if Minecraft has no existing generic MOD/plugin entry point, the project may need to create one itself.
+
+Decision / architecture framing:
+- Yes: BeMod needs a defined bridge/connection point between Minecraft and the BeMod manager/runtime if no suitable existing hook exists.
+- A bridge is not created merely by placing a framework in `Frameworks/`. Minecraft must actually load/call it, and the bridge must expose game lifecycle, UI, player/world context, events, and permitted capabilities.
+- Separate three layers:
+  1. **Entry point / loader**: how Minecraft starts BeMod code (existing supported Script API/pack route, or a deliberately engineered native hook).
+  2. **Bridge API**: stable interface for lifecycle, UI actions, world/player events, permissions, and file/package management.
+  3. **MOD adapters/runtimes**: Bedrock add-on/script support first; later distinct adapters for native iOS extensions or any Java-compatibility layer. Java Simple Voice Chat JAR is not directly executable by Bedrock/iOS and requires a substantial compatibility/protocol/audio bridge.
+- Candidate low-risk first experiment: a Bedrock add-on/resource-pack prototype using supported Bedrock Script API and resource-pack UI capabilities, if supported by the exact target Minecraft build. This can validate pack import, script lifecycle/events, and in-game UI feasibility without modifying the main executable. It will not provide arbitrary native code execution or unrestricted filesystem access.
+- If the desired always-visible top-left Settings and top-right MOD buttons cannot be implemented with supported pack/UI facilities, a native app-level hook may be required. Since the Minecraft source code is not available in this project, that would require careful binary-level engineering or another legitimate integration route, and may be fragile across updates and signing. Do not claim feasibility until a minimal proof is built and launched.
+- Do not jump to binary patching yet. First verify exact-version Bedrock Script API and UI extension capabilities and implement a tiny proof-of-concept pack; keep the bridge API designed so a later native loader can replace the prototype backend.
+- Preserve user's staged verification rule: one change at a time, test/import/start Minecraft after each stage, and record evidence. No IPA mutation, signing, installation, or launch has happened yet.
