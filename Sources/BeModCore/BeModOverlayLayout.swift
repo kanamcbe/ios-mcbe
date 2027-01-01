@@ -53,7 +53,7 @@ public struct BeModOverlayLayout: Sendable {
         case .large: preferredDiameter = 56
         }
 
-        let margin = min(12, availableWidth / 10, availableHeight / 10)
+        let margin = min(12, min(availableWidth / 10, availableHeight / 10))
         let spacing = min(8, availableWidth / 20)
         let diameter: CGFloat
 
@@ -62,7 +62,7 @@ public struct BeModOverlayLayout: Sendable {
             // overlapping, even when the host view is short or narrow.
             let horizontalLimit = max(0, (availableWidth - (2 * margin) - spacing) / 2)
             let verticalLimit = max(0, (availableHeight - (2 * margin) - spacing) / 2)
-            diameter = min(preferredDiameter, horizontalLimit, verticalLimit)
+            diameter = min(preferredDiameter, min(horizontalLimit, verticalLimit))
         } else {
             diameter = min(
                 preferredDiameter,
