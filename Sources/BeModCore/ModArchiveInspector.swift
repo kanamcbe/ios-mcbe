@@ -185,7 +185,7 @@ public enum ModArchiveInspector {
         }
 
         let components = raw.split(separator: "/", omittingEmptySubsequences: false)
-        let meaningful = raw.hasSuffix("/") ? components.dropLast() : components[...]
+        let meaningful = raw.hasSuffix("/") ? Array(components.dropLast()) : Array(components)
         guard !meaningful.isEmpty,
               !meaningful.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else {
             throw ModArchiveError.invalidPath(raw)
