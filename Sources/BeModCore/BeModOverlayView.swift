@@ -17,7 +17,7 @@ public final class BeModOverlayView: UIView {
     private let modsButton = UIButton(type: .system)
     private let settingsButton = UIButton(type: .system)
     private let toggleButton = UIButton(type: .system)
-    private let panelView = BeModMenuPanelView()
+    private var panelView: BeModMenuPanelView!
 
     public init(scale: BeModMenuScale = .medium) {
         self.scale = scale
@@ -25,6 +25,9 @@ public final class BeModOverlayView: UIView {
         configureButton(modsButton, title: "Mods", accessibilityLabel: "Open Mods")
         configureButton(settingsButton, title: "Settings", accessibilityLabel: "Open Settings")
         configureButton(toggleButton, title: "Be", accessibilityLabel: "Toggle BeMod menu")
+        panelView = BeModMenuPanelView { [weak self] in
+            self?.panelView.isHidden = true
+        }
 
         modsButton.addTarget(self, action: #selector(openMods), for: .touchUpInside)
         settingsButton.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
