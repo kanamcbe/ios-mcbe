@@ -456,3 +456,15 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - Interpretation: this provides concrete iOS view-controller, rendering-view, and game-controller class names in the Minecraft executable. It does not yet identify the actual touch-event dispatch path, prove that gamepad handling is the screen-touch path, or establish a supported BeMod integration API.
 - Evidence level: read-only IPA metadata inspection only. No IPA modification, Apple build, signing, install, launch, or in-game callback verification.
 - Next: inspect the complete relevant selector names around `minecraftpeViewControllerImpl`, `minecraftpeViewControllerBase`, `EAGLView`, and `GameControllerHandler_apple`; then map class method metadata/implementations and determine whether a viable, safe callback path exists.
+
+
+## 2027-01-01 — Touch and rendering selector discovery
+
+- Read-only inspection of `__objc_methname` in the Minecraft 1.26.71 executable found relevant selectors:
+  - Touch lifecycle: `touchesBegan:withEvent:`, `touchesMoved:withEvent:`, `touchesEnded:withEvent:`, `touchesCancelled:withEvent:`.
+  - Tracking candidates: `_startTrackingTouch:`, `_stopTrackingTouch:`, `_getIndexForTouch:`.
+  - View/render lifecycle candidates: `drawFrame`, `drawInRect:`, `initView`, `layoutSubviews`, `viewDidLoad`, `viewDidLayoutSubviews`.
+  - Input handlers: `GameControllerHandler_apple`, `KeyboardAndMouseHandler_apple`, and selectors including `onConnectController:`, `onConnectMouse:`, `mouseInput`.
+- Interpretation: the binary contains Objective-C selectors for UIKit-style touch lifecycle and rendering/view management. The selector list alone does not identify the owning class, implementation address, runtime call frequency, or whether these methods are part of the Minecraft gameplay view versus another embedded UI component.
+- Evidence level: static Mach-O Objective-C section inspection only. No binary patching, Apple build, signing, install, launch, or in-game callback verification.
+- Next: map relevant selectors to their owning Objective-C classes and implementation addresses by parsing class-list/class-ro method metadata; prioritize the Minecraft view-controller classes and `EAGLView`, and distinguish app-owned methods from SDK/library methods.
