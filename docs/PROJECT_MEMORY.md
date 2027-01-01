@@ -150,3 +150,26 @@ Exact observed output:
 - Original IPA remains the untouched source file in `~/Documents`.
 
 Next inspection should remain read-only: enumerate all app-bundle paths, inspect framework Info.plists and executable Mach-O architectures/load commands if tooling permits, and inspect existing embedded dynamic libraries. Do not assume a framework can be loaded merely because it is present. Confirm iOS signing and loader constraints before selecting an integration design.
+
+
+## Verified IPA binary/framework inspection — 2027-01-01
+
+User ran a second read-only inspection in a-Shell using Python `zipfile` and `plistlib`.
+
+Exact command:
+```sh
+python3 -c 'import zipfile,plistlib; z=zipfile.ZipFile("Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"); names=z.namelist(); print("=== DYNAMIC LIBRARIES ==="); print("\\n".join(n for n in names if n.endswith(".dylib"))); print("\\n=== FRAMEWORK DETAILS ==="); fs=sorted(set(n.split("/")[3] for n in names if n.startswith("Payload/minecraftpe.app/Frameworks/") and len(n.split("/"))>4)); [(lambda p: print(p, plistlib.loads(z.read(p)) if p in names else "NO PLIST"))("Payload/minecraftpe.app/Frameworks/"+f+"/Info.plist") for f in fs]; print("\\n=== MACH-O MAGIC ==="); paths=["Payload/minecraftpe.app/minecraftpe"]+[ "Payload/minecraftpe.app/Frameworks/"+f+"/"+f.removesuffix(".framework") for f in fs]; [(print(p, z.read(p)[:4].hex()) if p in names else print(p,"NOT FOUND")) for p in paths]'
+```
+
+Observed:
+- Only listed loose dynamic library: `Payload/minecraftpe.app/Frameworks/libswift_Concurrency.dylib`.
+- Framework metadata:
+  - `HttpClient.framework`: executable `HttpClient`, bundle ID `com.microsoft.libhttpclient`, min OS 14.0, version 1.0.0.
+  - `MinecraftSwift.framework`: executable `MinecraftSwift`, bundle ID `com.mojang.minecraftpe.minecraftswift`, min OS 14.0, version 1.0.0.
+  - `PlayFabMultiplayerFramework_iOS.framework`: executable same as framework name, bundle ID `Microsoft.PlayFabMultiplayer`, min OS 12.0, supported platform iPhoneOS, required capability arm64, SDK metadata iPhoneOS 17.5 / Xcode 15.4.
+  - `Xal.framework`: executable `Xal`, bundle ID `com.microsoft.Xal`, min OS 11.0, supported platform iPhoneOS, SDK metadata iPhoneOS 26.2 / Xcode 26.3.
+  - `xsapi-c.framework`: executable `xsapi-c`, bundle ID `com.microsoft.xsapi-c`, min OS 12.0, supported platform iPhoneOS, SDK metadata iPhoneOS 26.2 / Xcode 26.3.
+- First four bytes of the main app executable and all five framework executables were reported as hex `cffaedfe`. This is consistent with a 64-bit Mach-O magic signature, but does not establish CPU subtype/architecture slices, dependencies, load commands, or code-signing validity.
+- No framework was added or modified. No extraction, repackaging, signing, installation, or launch occurred.
+
+Next: if a-Shell has a usable Mach-O inspection tool/library, inspect architectures, LC_BUILD_VERSION/LC_VERSION_MIN_IPHONEOS, LC_LOAD_DYLIB, LC_RPATH, and signature presence. Do not infer arm64 from the four-byte magic alone.
