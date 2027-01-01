@@ -49,6 +49,47 @@ final class BeModOverlayLayoutTests: XCTestCase {
         XCTAssertEqual(large.toggleFrame.width, 56)
         XCTAssertGreaterThanOrEqual(normal.toggleFrame.maxX, large.toggleFrame.maxX)
     }
+
+    func testCompactLandscapeLayoutKeepsControlsInsideSafeViewport() {
+        let layout = BeModOverlayLayout(
+            viewport: CGSize(width: 180, height: 90),
+            safeInsets: .init(top: 20, right: 12, bottom: 18, left: 12),
+            scale: .large,
+            isExpanded: true
+        )
+
+        let safeBounds = CGRect(x: 12, y: 20, width: 156, height: 52)
+        let frames = [layout.modsFrame!, layout.settingsFrame!, layout.toggleFrame]
+        for frame in frames {
+            XCTAssertGreaterThanOrEqual(frame.minX, safeBounds.minX)
+            XCTAssertGreaterThanOrEqual(frame.minY, safeBounds.minY)
+            XCTAssertLessThanOrEqual(frame.maxX, safeBounds.maxX)
+            XCTAssertLessThanOrEqual(frame.maxY, safeBounds.maxY)
+        }
+        XCTAssertFalse(layout.modsFrame!.intersects(layout.settingsFrame!))
+        XCTAssertFalse(layout.modsFrame!.intersects(layout.toggleFrame))
+        XCTAssertFalse(layout.settingsFrame!.intersects(layout.toggleFrame))
+    }
+
+    func testTinyAndZeroSizedViewportsNeverProduceNegativeFrames() {
+        for viewport in [CGSize(width: 40, height: 30), .zero] {
+            let layout = BeModOverlayLayout(
+                viewport: viewport,
+                safeInsets: .init(top: 50, right: 50, bottom: 50, left: 50),
+                scale: .large,
+                isExpanded: true
+            )
+            let frames = [layout.modsFrame!, layout.settingsFrame!, layout.toggleFrame]
+            for frame in frames {
+                XCTAssertGreaterThanOrEqual(frame.width, 0)
+                XCTAssertGreaterThanOrEqual(frame.height, 0)
+                XCTAssertGreaterThanOrEqual(frame.minX, 0)
+                XCTAssertGreaterThanOrEqual(frame.minY, 0)
+                XCTAssertLessThanOrEqual(frame.maxX, max(0, viewport.width))
+                XCTAssertLessThanOrEqual(frame.maxY, max(0, viewport.height))
+            }
+        }
+    }
 }
 
 private extension CGRect {
