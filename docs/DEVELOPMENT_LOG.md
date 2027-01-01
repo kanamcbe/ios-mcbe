@@ -137,3 +137,13 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - Full per-framework details are in PROJECT_MEMORY.md.
 - No IPA changes, signing, packaging, install, or launch.
 - Next: inspect app metadata/resources and available extension/plugin integration points read-only; do not patch the executable without a viable hook.
+
+## 2027-01-01 — Info.plist integration-point inspection
+
+- User inspected the original IPA's app Info.plist and ZIP member names.
+- URL schemes: Facebook-style app scheme, `minecraft`, and XAL authentication scheme `ms-xal-000000004c17c01a`.
+- Registered document types: `.mcworld`, `.mcpack`, `.mctemplate`, `.mcaddon` via their UTIs.
+- No app-group key, Extension-named Info.plist key, embedded.mobileprovision archive member, .appex bundle, or .plugin bundle found.
+- This confirms Bedrock document import declarations, not a generic plugin loader.
+- No IPA mutation/sign/install/launch.
+- Next targeted read-only clue search: main executable printable strings for dynamic-loading and plugin-related terms.
