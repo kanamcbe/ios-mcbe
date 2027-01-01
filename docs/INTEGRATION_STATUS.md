@@ -194,3 +194,46 @@ No application source, IPA, executable, signing configuration, or device state
 was changed as part of this CI adjustment. The workflow change itself has not
 yet been validated by a completed run; do not infer that runner availability
 has been fixed until the new run executes its steps and finishes successfully.
+
+
+## 2027-01-01 — UIKit menu shell and explicit host-view attachment seam
+
+The working branch now includes:
+- `BeModMenuPanelView` with a Mods status page that explicitly reports the
+  runtime is not connected, and a Settings page backed by
+  `BeModSettingsStore`.
+- Floating overlay shortcuts that open those pages, and a close action.
+- A settings-change callback that applies the saved menu scale to the floating
+  controls immediately.
+- `BeModOverlayInstaller.install(in:)` / `uninstall(_:)` as an explicit
+  main-actor API for attaching the overlay to a UIView already obtained by a
+  host integration.
+
+This is a UI shell and attachment seam only. The installer does not discover
+Minecraft's private controller, and no verified code currently obtains the
+correct Minecraft-owned UIView or calls the installer from the Minecraft
+process. The previously identified Objective-C controller class names and
+method addresses do not by themselves establish a safe UIKit lifecycle hook.
+Do not add a guessed method swizzle or call stripped native helpers to bridge
+this gap.
+
+The panel and settings code have been source-reviewed after the first pass.
+The settings scale propagation issue was corrected. However, no successful
+CI compile/test has yet validated these UIKit changes, and no iPhone UI,
+touch pass-through, controller lifecycle, IPA packaging, signing, installation,
+or in-game behavior has been tested. Recent Actions runs were repeatedly
+cancelled while newer commits replaced pending runs; the newest run must finish
+before treating these changes as compiled or tested.
+
+### Remaining integration gate
+
+Before implementing automatic attachment, establish from the exact Minecraft
+1.26.71 binary and runtime evidence:
+1. the concrete UIView owned by the active game controller;
+2. a safe, repeatable point on the main thread after that view exists;
+3. a teardown path before controller/view destruction and game shutdown;
+4. proof that UIKit overlay hit-testing preserves Minecraft's underlying
+   touch path, including gesture recognizers and Metal input forwarding.
+
+Until these are proven, the explicit installer must remain caller-driven and
+must not be described as an in-game integration.
