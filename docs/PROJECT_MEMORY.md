@@ -391,3 +391,16 @@ Status: interoperability requirement accepted; no voice capture, codec, networki
 ## 2027-01-01 — HynisLoader 1.4.3 binary inspection checkpoint
 
 The user downloaded `libhynisloader.dylib` to a-Shell `~/Documents` using Python (curl is unavailable). Size 89,952 bytes; SHA-256 `93cd62db3f9afacbafd276879f8605645ec02eccd64bc237062ae283472f2c73`, matching the official release digest. Read-only Mach-O parse: 64-bit ARM64, MH_DYLIB, 28 load commands; install name `@rpath/libhynisloader.dylib`; iOS min OS 14.0 / SDK 16.5; dependencies are libobjc, Foundation, CoreFoundation, UIKit, libSystem, CoreGraphics, QuartzCore, Security, and libz.1. RPATHs include `/var/jb/Library/Frameworks`, `/var/jb/usr/lib`, `@loader_path/.jbroot/Library/Frameworks`, and `@loader_path/.jbroot/usr/lib`, which are jailbreak/rootless-oriented clues requiring investigation for stock iOS use; they are not conclusive proof of incompatibility. LC_CODE_SIGNATURE references offset 88864, size 1088; signature validity was not checked. No IPA modification/injection/re-sign/install/launch and no runtime test. HynisLoader is only a narrow renderer file hook, not BeMod. BeMod's goal remains a genuine native Bedrock iOS MOD framework with an actual runtime-backed ModMenu; Java SVC interoperability remains a separate later track. Next proof: establish a reliable injection/re-sign workflow, then build an original version-pinned Minecraft-side shim that emits a marker, then prove one harmless game callback. Preserve original IPA; one verified step at a time.
+
+
+## iOS native integration signing research checkpoint — 2027-01-01
+
+Apple's iOS bundle rules distinguish supported embedded Frameworks from unsupported ordinary standalone third-party `.dylib` files. Frameworks must be embedded at the app's top level and signed as nested code. Linked third-party dynamic code must satisfy iOS signature validation and Team ID rules. The app bundle is read-only after installation, so MOD data must be stored outside it.
+
+SideStore re-signs sideloaded apps with a development certificate; SideSign documents recursive signing of embedded frameworks and nested code. This is a possible pre-install packaging route, not proof that modified Minecraft IPA injection works. A framework must also be referenced/loaded by a real executable dependency or explicit call site; copying it into Frameworks is not enough.
+
+OWASP guidance identifies FairPlay decryption as a separate prerequisite for patching App Store-derived binaries for non-jailbroken runtime instrumentation. The user's Minecraft IPA encryption state is unknown: earlier inspection did not read `LC_ENCRYPTION_INFO_64.cryptid`.
+
+Next: perform a read-only cryptid and Mach-O header-padding inspection on the user's original IPA. Then test an original tiny framework in a controlled app before touching a duplicate Minecraft IPA. No IPA mutation or runtime test has occurred.
+
+References: Apple bundle placement https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle ; Apple Platform Security https://support.apple.com/guide/security-pdf/app-code-signing-process-sec7c917bf14/web ; SideStore https://git.sidestore.io/SideStore/SideStore ; SideSign https://github.com/SideStore/SideSign ; OWASP https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/ .
