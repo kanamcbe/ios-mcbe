@@ -66,6 +66,9 @@ public final class BeModOverlayView: UIView {
         modsButton.frame = layout.modsFrame ?? .zero
         settingsButton.frame = layout.settingsFrame ?? .zero
         toggleButton.frame = layout.toggleFrame
+        for button in [modsButton, settingsButton, toggleButton] {
+            button.layer.cornerRadius = button.bounds.width / 2
+        }
         modsButton.isHidden = layout.modsFrame == nil
         settingsButton.isHidden = layout.settingsFrame == nil
     }
