@@ -406,3 +406,17 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - This is a platform-independent state/input-routing contract. It does not yet draw the overlay, perform geometric hit-testing, intercept or forward UIKit/Metal touches, or run inside Minecraft. A Minecraft rendering and touch adapter must implement the contract and be tested in-game.
 - Source and tests were committed and fetched back from GitHub. CI/test execution has not been verified.
 - Next: implement the renderer-side overlay and hit-testing only after the Minecraft in-process integration and verified input path are available.
+
+
+## 2027-01-01 — Overlay geometry and persistent Settings implementation
+
+- Added `Sources/BeModCore/BeModOverlayLayout.swift`: point-based floating-control geometry for the Mods and Settings shortcuts plus the persistent toggle. Layout accepts viewport size, safe-area insets and Small/Medium/Large scale.
+- Added hit-testing that returns an action only when a visible BeMod control is hit. A nil hit-test result is the explicit pass-through contract for Minecraft input.
+- Added layout tests for collapsed/expanded visibility, control hit targets, outside-touch pass-through, safe insets and scale.
+- Added `Sources/BeModCore/BeModSettingsStore.swift`: Codable settings persistence through an injected UserDefaults domain, with defaults fallback and reset.
+- Added persistence tests for missing values, save/load round-trip and reset.
+- Updated BeModSettings documentation and ARCHITECTURE.md with the overlay, hit-test and storage contracts.
+- All new files were committed and fetched back from GitHub for source-level verification.
+- Important boundary: this remains platform-independent core code. It does not create a UIKit/SwiftUI view, draw with Minecraft's renderer/Metal, hook Minecraft touch events, or prove that touches are passed through in the game. The actual adapter depends on a verified in-process Minecraft integration point and must be device-tested.
+- CI/test status for these latest commits has not yet been checked. No Apple-platform build, IPA modification, signing, installation, launch or in-game UI test has occurred.
+- Next: run the Swift package CI and resolve any compile/test failures. After that, investigate the exact Minecraft render/input callback needed to attach the adapter without disrupting gameplay.
