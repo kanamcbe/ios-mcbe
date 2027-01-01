@@ -101,10 +101,6 @@ def parse_macho(data: bytes, label: str) -> dict:
     }
 
 
-def version_from_packed(value: int) -> str:
-    return f"{(value >> 16) & 0xffff}.{(value >> 8) & 0xff}.{value & 0xff}"
-
-
 def inspect(ipa_path: Path, framework_path: Path) -> list[str]:
     report: list[str] = []
     if not ipa_path.is_file():
@@ -159,6 +155,8 @@ def inspect(ipa_path: Path, framework_path: Path) -> list[str]:
         raise PreflightError(f"Framework install name mismatch: {fw_macho['ids']!r}")
     if not any(p["platform"] == PLATFORM_IOS for p in fw_macho["platforms"]):
         raise PreflightError("BeMod framework is not marked for iOS")
+    if not fw_macho["loads"]:
+        raise PreflightError("BeMod framework has no recorded dynamic dependencies; inspect the build output")
 
     report.extend([
         "READ-ONLY PREFLIGHT: PASS",
