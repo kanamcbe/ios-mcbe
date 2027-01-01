@@ -42,3 +42,17 @@ The architecture document records why those formats need separate adapters.
 
 ### Next step
 Next: add a controlled extraction/staging layer that rechecks local ZIP headers and writes only validated files into an app-owned staging directory. Do not treat archive metadata inspection as extraction or installation. Continue investigating GitHub Actions cancellation; do not claim IPA or iPhone validation.
+
+
+## 2027-01-01 — Persistent handoff and a-Shell integration planning
+
+- Added `docs/PROJECT_MEMORY.md` as the durable project handoff covering goals,
+  device/tool constraints, verified IPA observations, a-Shell inspection workflow,
+  signing caveats, current blockers, and milestone reporting requirements.
+- Updated README to point to the handoff.
+- Confirmed the repository's active branch and latest commits through GitHub.
+- A separate memo repository was not created because the connected GitHub actions
+  available in this session do not expose repository creation. The handoff is kept
+  inside the implementation repository instead, so it is versioned alongside code.
+- No local IPA bytes were available to this session; no IPA integration or signing
+  was performed during this documentation step.
