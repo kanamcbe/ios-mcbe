@@ -1,0 +1,122 @@
+# BeMod project memory and handoff
+
+This repository is the source of truth for implementation status. Update this file whenever a milestone, build result, IPA integration, or device test changes.
+
+## Project goal
+
+Build BeMod as a Minecraft Bedrock iOS integration, not as a separate launcher. The target is an in-game MOD manager with:
+- a settings control at the top-left;
+- a MOD control at the top-right;
+- a MOD manager screen inside Minecraft;
+- importing supported MOD packages through the iOS Files picker.
+
+Longer-term MOD categories discussed: Bedrock add-ons/resource/behavior packs, data packs, WASM mods, and Java-compatibility bridges. These are different payload/runtime types. Listing a type in the manifest does not mean its runtime is implemented. Java mods such as Simple Voice Chat cannot be made compatible by merely copying a JAR into the app.
+
+## User environment and workflow
+
+- Device: iPhone 16e.
+- iOS: user reported iOS 27.2.1.
+- SideStore: user reported it is usable.
+- Shell workflow: user uses a-Shell on the iPhone.
+- User can access the Minecraft IPA locally in a-Shell / Files.
+- Assistant cannot inspect or modify that local IPA unless the user provides it as an upload or supplies command output.
+- User prefers the assistant to implement and test code directly in GitHub, minimize manual steps, and integrate one working feature into Minecraft as soon as practical.
+- Do not ask the user to run commands unless the operation requires their local IPA or device.
+- Never claim IPA integration, signing, installation, launch, or in-game behavior without evidence from that exact stage.
+
+## Repository and branches
+
+- Main implementation repository: https://github.com/kanamcbe/ios-mcbe
+- Active implementation branch: `work/initial-foundation`
+- Keep implementation commits on this branch until the user explicitly asks to merge.
+- This document is the persistent project handoff. If a separate memo repository is created later, mirror this directory there.
+
+## Verified implementation state (2027-01-01)
+
+Implemented on `work/initial-foundation`:
+- Swift package `BeModCore`.
+- `ModManifest` metadata model and validation.
+- Validated JSON manifest decoding; missing formatVersion defaults to 1.
+- `ModArchiveInspector`: ZIP central-directory metadata inspection before extraction. Checks unsafe paths, duplicates, encryption, symlinks, unsupported compression, archive/entry/count/expanded-size limits, and suspicious compression ratios.
+- XCTest sources for manifest and ZIP inspection.
+
+Validation:
+- Swift 6.2.1 Linux isolated package test run: 15 tests passed, 0 failures. The sources were fetched from the GitHub branch and recreated in an isolated package.
+- This is not an Xcode/iOS build.
+- GitHub Actions runs previously ended cancelled; no successful CI result has been confirmed.
+- No ZIP extraction/staging implementation yet.
+- No Minecraft app source/framework integration yet.
+- No IPA has been rebuilt or re-signed by this project.
+- No SideStore installation or iPhone launch has been verified.
+- No in-game UI or MOD loading has been verified.
+
+Latest known branch commit at time of writing:
+`6938cd278e2bfc417f6bb12dbc5d0408b63a88f7`
+
+## a-Shell and IPA integration notes
+
+### What is known
+
+The user previously used a-Shell commands including `ls`, `python3`, and `curl`. A prior inspection command opened the IPA as a ZIP and attempted to read:
+
+`Payload/minecraftpe.app/Frameworks/BedrockModMenu.framework/BedrockModMenu`
+
+The command searched that binary for strings containing `BIModMenu` or `ModMenuOverlay`, and produced no matching output. This is NOT proof that the framework exists or that the MOD menu was successfully integrated. Treat the path as an earlier inspection target only.
+
+The user previously had a Minecraft IPA named approximately:
+`Minecraft_ Play with Friends!_1.26.71_14.0_ipa...`
+The complete exact filename was truncated in the conversation. Never guess it; use `ls -lh *.ipa` in a-Shell to identify the exact file.
+
+### Safe inspection workflow (a-Shell)
+
+Run these only after checking the exact IPA filename and available free space:
+
+```sh
+pwd
+ls -lh *.ipa
+python3 -c "import zipfile,glob; p=glob.glob('*.ipa'); print('\n'.join(p)); z=zipfile.ZipFile(p[0]); print('\n'.join(n for n in z.namelist() if n.startswith('Payload/') and (n.endswith('.app/Info.plist') or '/Frameworks/' in n)))"
+```
+
+Do not assume the first glob result is the desired IPA if multiple files are present. If there are multiple IPAs, specify the exact filename in the command.
+
+To inspect the app's Info.plist without modifying the IPA, use Python's zipfile to read the exact `Payload/*.app/Info.plist` member. Do not infer the bundle directory name; list it first.
+
+### Integration constraints
+
+1. Do not overwrite the original IPA. Keep an untouched source copy.
+2. Inspect the actual IPA layout before choosing any insertion path. Confirm app bundle name, executable, Frameworks directory, embedded frameworks, architectures, and minimum OS.
+3. A framework folder placed inside an IPA is not automatically loadable. The host app must link/load it through a valid iOS mechanism and satisfy code-signing requirements.
+4. Any modified app bundle must be signed consistently, including nested frameworks and extensions as applicable. SideStore signing/re-signing may be needed; do not assume an unsigned modified IPA will launch.
+5. Do not patch the Minecraft executable or inject arbitrary native code as a shortcut. Prefer a supported app-bundle integration point and a documented bridge.
+6. Keep the user-facing a-Shell instructions short. First establish a reproducible inspect → stage → package → sign → install → launch test sequence.
+7. a-Shell may have tool/library limitations. Check actual command availability; do not assume `unzip`, `zip`, `codesign`, `xcodebuild`, or `df` exists. User previously observed `df: command not found` and a wildcard ZIP listing failure.
+8. If the IPA is large, check available storage using a-Shell-supported methods before extracting or duplicating it.
+
+### Current integration blocker
+
+The assistant does not currently possess the user's IPA bytes or a verified local path. Therefore the assistant can implement portable Swift code and prepare exact commands, but cannot honestly claim to have modified, signed, or tested the user's IPA. To automate IPA integration later, obtain the IPA as a current-conversation upload or use a-Shell to report the exact file layout and command output. Do not ask for repeated information already captured here.
+
+## Next implementation sequence
+
+1. Finish robust ZIP validation and implement controlled extraction/staging. Recheck local ZIP headers against central-directory metadata, enforce limits while streaming, reject symlink/path traversal, and avoid writing outside an app-owned staging directory.
+2. Add tests for malformed local headers, truncated data, CRC mismatch, conflicting metadata, nested paths, and resource limits.
+3. Add a package import/store API and manifest discovery.
+4. Inspect the actual Minecraft IPA bundle layout and select a viable iOS integration point.
+5. Implement the smallest in-game integration and verify launch before adding more features.
+6. Add MOD manager UI and Files import.
+7. Keep a clear matrix for each MOD type: package recognized, payload validated, runtime implemented, loaded in-game, verified on device.
+
+## Progress reporting format
+
+For every milestone, record:
+- exact files changed;
+- commit SHA and branch;
+- exact test command and result;
+- whether GitHub Actions passed, failed, or was cancelled;
+- whether an iOS/Xcode build passed;
+- whether IPA packaging/signing was performed;
+- whether SideStore installation and app launch were tested;
+- observed in-game behavior;
+- unresolved blockers and next action.
+
+Never use the word "complete" for a stage unless its stated acceptance checks passed.
