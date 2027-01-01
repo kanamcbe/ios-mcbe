@@ -114,3 +114,15 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - IPA remains untouched; no extraction, modification, signing, repackaging, installation, or launch.
 - Exact command/output and caveats recorded in PROJECT_MEMORY.md.
 - Next: parse load commands with Python standard library.
+
+## 2027-01-01 — Main executable load commands
+
+- User ran a Python standard-library Mach-O load-command parser against the Minecraft main executable.
+- Confirmed iOS build platform, minimum OS iOS 14.0, SDK iOS 26.0.
+- Confirmed `@executable_path/Frameworks` rpath.
+- Confirmed main executable links the five embedded frameworks using @rpath: PlayFabMultiplayerFramework_iOS, HttpClient, xsapi-c, Xal, MinecraftSwift.
+- Also listed system dependencies including UIKit, Foundation, Metal, WebKit, AVFoundation, OpenGLES and others; GameController, UserNotifications, AppTrackingTransparency were weak-linked.
+- Found code-signature blob range: offset 309,586,368, size 2,418,976 bytes. This is presence metadata only, not cryptographic signature validation.
+- No IPA modification, signing, repackaging, install, or launch occurred.
+- Full output is retained in PROJECT_MEMORY.md.
+- Next: inspect each embedded framework's Mach-O header and load commands.
