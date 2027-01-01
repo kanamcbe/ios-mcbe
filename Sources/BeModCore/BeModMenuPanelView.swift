@@ -8,14 +8,15 @@ final class BeModMenuPanelView: UIView {
     private let store: BeModSettingsStore
     private var settings: BeModSettings
     private let titleLabel = UILabel()
-    private let bodyLabel = UILabel()
     private let contentStack = UIStackView()
     private var onClose: (() -> Void)?
+    private var onSettingsChanged: ((BeModSettings) -> Void)?
 
-    init(store: BeModSettingsStore = BeModSettingsStore(), onClose: (() -> Void)? = nil) {
+    init(store: BeModSettingsStore = BeModSettingsStore(), onClose: (() -> Void)? = nil,\n         onSettingsChanged: ((BeModSettings) -> Void)? = nil) {
         self.store = store
         self.settings = store.load()
         self.onClose = onClose
+        self.onSettingsChanged = onSettingsChanged
         super.init(frame: .zero)
         configure()
         show(page: .mods)
@@ -161,6 +162,7 @@ final class BeModMenuPanelView: UIView {
 
     private func persist() {
         try? store.save(settings)
+        onSettingsChanged?(settings)
     }
 
     @objc private func closePressed() { onClose?() }
