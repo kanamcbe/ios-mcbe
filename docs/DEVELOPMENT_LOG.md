@@ -445,3 +445,14 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - This does not prove such code is absent: the symbol table is limited/partially stripped, C++ names may not contain the searched terms, and relevant implementations may be in other images or reachable indirectly.
 - Stop repeating keyword-only symbol scans. Next inspect Objective-C runtime metadata and the app initialization path, then follow concrete references rather than guessing hook targets.
 - No IPA mutation, build, signing, install, launch, or in-game verification occurred.
+
+
+## 2027-01-01 — Objective-C runtime metadata inspection
+
+- Read-only inspection of the Minecraft 1.26.71 main executable's Mach-O sections found Objective-C metadata:
+  - `__objc_classname` contains `minecraftpeViewControllerImpl`, `minecraftpeViewControllerBase`, `minecraftpeViewController`, `EAGLView`, `GameControllerHandler_apple`, and `ApplicationInit_Apple`.
+  - `__objc_methname` includes selectors/metadata such as `_viewController`, `_window`, `activeApplicationViewController`, `applicationWillEnterForeground:`, `gamepad`, `extendedGamepad`, `locationInView:`, and `_getIndexForTouch:`.
+  - `__objc_selrefs` section contains 5,902 null-separated strings/entries as counted by the inspection script; this is a useful next source for narrowing selector references.
+- Interpretation: this provides concrete iOS view-controller, rendering-view, and game-controller class names in the Minecraft executable. It does not yet identify the actual touch-event dispatch path, prove that gamepad handling is the screen-touch path, or establish a supported BeMod integration API.
+- Evidence level: read-only IPA metadata inspection only. No IPA modification, Apple build, signing, install, launch, or in-game callback verification.
+- Next: inspect the complete relevant selector names around `minecraftpeViewControllerImpl`, `minecraftpeViewControllerBase`, `EAGLView`, and `GameControllerHandler_apple`; then map class method metadata/implementations and determine whether a viable, safe callback path exists.
