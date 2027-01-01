@@ -10,7 +10,7 @@ public enum BeModOverlayInstaller {
     @discardableResult
     public static func install(
         in hostView: UIView,
-        scale: BeModMenuScale = .medium
+        scale: BeModMenuScale? = nil
     ) -> BeModOverlayView {
         let overlay = BeModOverlayView(scale: scale)
         overlay.frame = hostView.bounds
