@@ -31,6 +31,8 @@ jobs:
         run: swift test
       - name: Validate read-only IPA preflight script syntax
         run: python3 -m py_compile scripts/ipa-integration-preflight.py
+      - name: Test read-only Mach-O preflight parser
+        run: python3 -m unittest discover -s tests -p 'test_ipa_integration_preflight.py' -v
 
   ios-framework:
     name: Package and inspect iOS arm64 framework
