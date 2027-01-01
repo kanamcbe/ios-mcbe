@@ -12,7 +12,8 @@ final class BeModMenuPanelView: UIView {
     private var onClose: (() -> Void)?
     private var onSettingsChanged: ((BeModSettings) -> Void)?
 
-    init(store: BeModSettingsStore = BeModSettingsStore(), onClose: (() -> Void)? = nil,\n         onSettingsChanged: ((BeModSettings) -> Void)? = nil) {
+    init(store: BeModSettingsStore = BeModSettingsStore(), onClose: (() -> Void)? = nil,
+         onSettingsChanged: ((BeModSettings) -> Void)? = nil) {
         self.store = store
         self.settings = store.load()
         self.onClose = onClose
