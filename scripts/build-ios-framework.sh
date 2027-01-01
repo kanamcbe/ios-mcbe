@@ -8,8 +8,6 @@ SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
 swift build --configuration release \
   --sdk "$SDK_PATH" \
   --triple arm64-apple-ios16.0 \
-  -Xlinker -install_name \
-  -Xlinker "@rpath/BeModBootstrap.framework/BeModBootstrap" \
   --product BeModBootstrap
 
 PRODUCT="$(find .build -type f -name 'libBeModBootstrap.dylib' -print -quit)"
@@ -51,7 +49,7 @@ cat > "$FRAMEWORK/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-ACTUAL_ID="$(xcrun --sdk iphoneos otool -D "$FRAMEWORK/BeModBootstrap" | tail -n 1 | tr -d '\r')"
+ACTUAL_ID="$(xcrun --sdk iphoneos otool -D "$FRAMEWORK/BeModBootstrap" | sed -n '2p' | tr -d '\r')"
 EXPECTED_ID="@rpath/BeModBootstrap.framework/BeModBootstrap"
 if [[ "$ACTUAL_ID" != "$EXPECTED_ID" ]]; then
   echo "Unexpected framework install name: $ACTUAL_ID" >&2
