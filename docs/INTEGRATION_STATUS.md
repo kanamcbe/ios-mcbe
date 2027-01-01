@@ -147,3 +147,50 @@ anything. The user's IPA bytes are not available in the GitHub runner, so a
 real-archive preflight has not yet been run. A passing synthetic parser test
 does not prove the actual IPA will pass; the next step requires the user's
 local IPA and framework paths in a-Shell.
+
+
+## 2027-01-01 — GitHub Actions runner dispatch investigation and CI consolidation
+
+The validation workflow was reviewed after repeated jobs were cancelled before
+any step ran. The run history distinguishes two behaviours:
+
+- Several runs were cancelled within seconds while commits were pushed rapidly.
+  The workflow's per-ref concurrency group permits one running and one pending
+  run; a newer pending run can replace an older pending run even when
+  `cancel-in-progress: false`. This explains rapid pending-run cancellations,
+  not the longer failures below.
+- Runs #25, #30, and #31 had macOS jobs wait approximately 15 minutes and then
+  cancel with runner ID `0` (or no runner ID) and zero executed steps. By
+  contrast, run #19 completed both macOS jobs successfully, including the
+  framework build and artifact upload. The failure pattern points to hosted
+  runner acquisition/dispatch before checkout, rather than a compiler or
+  project test failure. The available job records do not expose a definitive
+  cancellation reason, so runner-capacity/dispatch remains the leading
+  explanation, not a proven root cause.
+
+The account usage figures inspected during this investigation showed no billed
+Actions usage or exhausted macOS minutes. Public GitHub community reports from
+late December 2026 describe similar macOS hosted-runner queue/acquisition
+problems, including jobs cancelled before their first step. This is supporting
+context only; it does not establish that those reports and these specific runs
+share one incident.
+
+### Workflow adjustment
+
+Commit `fdfc8bd0eedc64e30d631666918cb07bb12cd2ba` changes
+`.github/workflows/ios-validation.yml` as follows:
+
+- Python syntax validation and the read-only Mach-O parser unit tests now run
+  on `ubuntu-latest`.
+- Swift package tests and the iOS ARM64 framework build/package run sequentially
+  in one `macos-15` job, reducing the workflow from two simultaneous macOS
+  runner requests to one.
+- Framework archive and artifact upload remain in the same macOS job.
+- The existing per-ref concurrency policy is retained. It avoids cancelling an
+  already-running job, but GitHub may still replace an older pending run when
+  a newer run enters the same group.
+
+No application source, IPA, executable, signing configuration, or device state
+was changed as part of this CI adjustment. The workflow change itself has not
+yet been validated by a completed run; do not infer that runner availability
+has been fixed until the new run executes its steps and finishes successfully.
