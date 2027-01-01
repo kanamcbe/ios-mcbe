@@ -25,7 +25,7 @@ final class BeModOverlayModelTests: XCTestCase {
         XCTAssertNil(overlay.activate(.mods))
         XCTAssertNil(overlay.activate(.settings))
 
-        overlay.activate(.toggleOverlay)
+        _ = overlay.activate(.toggleOverlay)
         XCTAssertEqual(overlay.activate(.mods), .mods)
         XCTAssertEqual(overlay.activate(.settings), .settings)
     }
@@ -37,7 +37,7 @@ final class BeModOverlayModelTests: XCTestCase {
         XCTAssertFalse(overlay.routesTouch(to: .mods))
 
         var expanded = overlay
-        expanded.activate(.toggleOverlay)
+        _ = expanded.activate(.toggleOverlay)
         XCTAssertTrue(expanded.routesTouch(to: .mods))
         XCTAssertTrue(expanded.routesTouch(to: .settings))
         XCTAssertFalse(expanded.routesTouch(to: nil))
