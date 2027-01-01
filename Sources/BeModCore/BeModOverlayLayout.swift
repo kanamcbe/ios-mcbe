@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Insets supplied by the Minecraft UI adapter in its current view coordinates.
 public struct BeModOverlayInsets: Equatable, Sendable {
@@ -14,16 +15,17 @@ public struct BeModOverlayInsets: Equatable, Sendable {
         self.left = left
     }
 
-    private static func contains(_ rect: CGRect, _ point: CGPoint) -> Bool {
-        point.x >= rect.minX && point.x <= rect.maxX &&
-        point.y >= rect.minY && point.y <= rect.maxY
-    }
 }
 
 /// Geometry for the floating overlay. Coordinates are in points, not pixels.
 /// All visible controls are clamped to the safe viewport, including compact
 /// landscape and unusually small host views.
 public struct BeModOverlayLayout: Sendable {
+    private static func contains(_ rect: CGRect, _ point: CGPoint) -> Bool {
+        point.x >= rect.minX && point.x <= rect.maxX &&
+        point.y >= rect.minY && point.y <= rect.maxY
+    }
+
     public let modsFrame: CGRect?
     public let settingsFrame: CGRect?
     public let toggleFrame: CGRect
