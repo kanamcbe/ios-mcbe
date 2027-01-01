@@ -116,3 +116,25 @@ Passing an earlier stage is never evidence that a later stage passed.
 - Hit-testing returns a BeMod action only for a visible control. A nil hit-test result means the UI adapter must not consume the touch; it must preserve Minecraft's normal input path. The adapter must verify this against the actual UIKit/Metal/input implementation before claiming pass-through works in game.
 - Settings are stored as Codable data through `BeModSettingsStore` in the host's UserDefaults domain. The Minecraft integration must use only a storage domain it is authorized to access; this code does not create App Group entitlements or cross-container access.
 - This is the portable layout/state/persistence layer, not the actual Minecraft renderer. No SwiftUI overlay, UIKit view, Metal draw call, game touch hook, or in-game rendering path is claimed until a supported Minecraft integration point is proven.
+
+
+## 2027-01-01 — Initial UIKit menu shell and explicit attachment API
+
+- Added `BeModMenuPanelView`: Mods reports that the runtime bridge is not
+  connected and explicitly does not claim any module is loaded. Settings edits
+  the existing BeMod preferences and persists them through
+  `BeModSettingsStore`.
+- Connected the floating Mods and Settings shortcuts to the panel. The panel
+  participates in hit testing only while visible; the floating controls retain
+  their own hit regions.
+- Added `BeModOverlayInstaller.install(in:)` and `uninstall(_:)` as an
+  explicit UIKit attachment API. The caller must already possess the correct
+  Minecraft-owned host view and call on the main actor.
+- This is **not automatic Minecraft controller discovery**. No code in this
+  commit resolves `minecraftpeViewControllerImpl`, modifies its lifecycle,
+  or injects the overlay into a live Minecraft instance. The previously
+  researched private controller is not yet a verified UIKit attachment point.
+- The installer is therefore a host-side seam for controlled integration
+  testing, not proof of in-game display or touch pass-through. Those require
+  an exact controller/view acquisition path and device validation.
+- No IPA, executable, signature, entitlements, or device state was changed.
