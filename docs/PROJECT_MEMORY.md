@@ -404,3 +404,21 @@ OWASP guidance identifies FairPlay decryption as a separate prerequisite for pat
 Next: perform a read-only cryptid and Mach-O header-padding inspection on the user's original IPA. Then test an original tiny framework in a controlled app before touching a duplicate Minecraft IPA. No IPA mutation or runtime test has occurred.
 
 References: Apple bundle placement https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle ; Apple Platform Security https://support.apple.com/guide/security-pdf/app-code-signing-process-sec7c917bf14/web ; SideStore https://git.sidestore.io/SideStore/SideStore ; SideSign https://github.com/SideStore/SideSign ; OWASP https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/ .
+
+
+## 2027-01-01 — Latest a-Shell reverse-engineering handoff: Objective-C and chained fixups
+
+All findings below are read-only observations from the user's original Minecraft 1.26.71 IPA. They are leads, not proof of a supported MOD API.
+
+- `__objc_classname` yielded 246 strings. Relevant names include `BedrockExtensions`, `ApplicationInit_Apple`, `minecraftpeViewControllerImpl`, `minecraftpeAppDelegate`, `GameControllerHandler_apple`, and `KeyboardAndMouseHandler_apple`.
+- `BedrockExtensions` occurs once in the executable at file offset `0x10e662c5`.
+- A broad scan of `__objc_methname` returned 297 matches; interesting names include `getMinecraftGame`, `mCreateGame`, `onAppInit`, `mApplicationInit`, `customExtensions`, `getCustomExtensions`, and `hasCustomExtensions`. The scan mixes selectors, ivars/properties, and unrelated SDK strings; no API/callability conclusion is established.
+- `__DATA_CONST,__objc_classlist`: VM address `0x112116918`, size `0x570`, file offset `0x12116918`, i.e. 174 64-bit entries. Raw entries have not yet been resolved to Objective-C class structures.
+- Main executable `LC_DYLD_CHAINED_FIXUPS`: file offset `0x122c4000`, size 699,328. Segment 2 uses pointer format 2 (`DYLD_CHAINED_PTR_64`), page size 16,384, segment offset `0x11994000`, page count 481. Segment 3 also uses format 2, page size 16,384, segment offset `0x12118000`, page count 107.
+- Segment 2's first 40 raw page-start entries were: `[0,0,0,0,0,0,0,0,0,8,0,8,0,8,16,0,0,16,0,0,0,16,0,0,0,16,8,0,0,65535,65535,65535,65535,65535,65535,15320,0,0,280,0]`. These remain raw, not fully decoded. Correction: the diagnostic value 481 printed as "page extras count" was actually the `page_count` field at offset +20; page starts begin at +22.
+- Do not treat raw chained-fixup words as direct pointers/file offsets. Correctly decode page starts, multi-start entries, chain links, and pointer targets before resolving classlist entries.
+- Neither `c++filt` nor `llvm-cxxfilt` is available in a-Shell; Python `cxxfilt` and `itanium_demangler` modules are absent. No installation attempted.
+- A previous export-trie parser returned 3,689 unique names, equal to the reported defined-symbol count; exact one-to-one equivalence has not been proven.
+- A prior keyword scan returned 1,889 text/code candidates and 488 data candidates, but its broad data address interval was incorrect. Do not rely on the data classification or its count.
+- Next: parse the segment-2 page-start and multi-start encoding correctly for `DYLD_CHAINED_PTR_64`; then resolve `__objc_classlist`, identify the class structure for `BedrockExtensions`, and inspect its method list. Keep this read-only.
+- State remains static analysis only: no BeMod loader/runtime build, no IPA modification/re-sign/install/launch, no verified game callback, no MOD load, and no in-game test.
