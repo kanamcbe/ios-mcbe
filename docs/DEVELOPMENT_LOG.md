@@ -395,3 +395,14 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
 - These are data-model defaults only. Settings are not yet persisted, bound to live controls, or connected to Minecraft. No setting changes Minecraft graphics, gameplay, network behavior, or MOD permissions.
 - Files were committed and fetched back from GitHub for source-level verification. CI/test execution has not yet been verified.
 - Next: implement the Settings page UI adapter and persistence after the in-game menu rendering/input bridge is established.
+
+
+## 2027-01-01 — Floating in-game ModMenu overlay model
+
+- Added `Sources/BeModCore/BeModOverlayModel.swift`.
+- The overlay starts collapsed; a persistent floating toggle expands/collapses it. When expanded, the Mods and Settings shortcuts are exposed.
+- The model routes only identified BeMod control hits to BeMod. A touch outside a BeMod control is explicitly classified as pass-through for Minecraft gameplay input.
+- Added tests for initial state, expand/collapse, page navigation gating and gameplay touch pass-through in `Tests/BeModCoreTests/BeModOverlayModelTests.swift`.
+- This is a platform-independent state/input-routing contract. It does not yet draw the overlay, perform geometric hit-testing, intercept or forward UIKit/Metal touches, or run inside Minecraft. A Minecraft rendering and touch adapter must implement the contract and be tested in-game.
+- Source and tests were committed and fetched back from GitHub. CI/test execution has not been verified.
+- Next: implement the renderer-side overlay and hit-testing only after the Minecraft in-process integration and verified input path are available.
