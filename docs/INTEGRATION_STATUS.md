@@ -82,7 +82,7 @@ are still open work.
 
 - No `LC_LOAD_DYLIB` command has been inserted.
 - No IPA or executable has been modified.
-- No BeMod iOS framework has been built.
+- At the time of this initial status entry, no BeMod iOS framework had been built. A later CI build and user-side structural inspection are recorded below.
 - No code signing or SideStore install has been attempted.
 - No Minecraft process marker, callback, MOD lifecycle, or ModMenu has been
   verified.
@@ -125,3 +125,25 @@ layout/rpath, and the candidate framework metadata. It must reject mismatches
 and produce a report only. No Mach-O load-command patching or re-signing should
 be attempted until the SideStore signing/entitlement path and a recoverable
 working-copy workflow are established.
+
+
+## 2027-01-01 — Read-only IPA integration preflight implementation
+
+Added `scripts/ipa-integration-preflight.py`. It reads the IPA directly as a ZIP
+without extracting or modifying members and validates the exact expected
+Minecraft bundle ID, app version, executable name, executable SHA-256, Mach-O
+ARM64/execute type, UUID, iOS build platform, and existing
+`@executable_path/Frameworks` rpath. It also validates the candidate framework
+bundle ID, executable, ARM64/dylib type, iOS build platform, and exact install
+name. Any mismatch fails closed.
+
+Added `tests/test_ipa_integration_preflight.py` with synthetic Mach-O fixtures
+covering valid metadata, wrong architecture, truncated headers, and invalid
+load-command sizes. CI runs Python syntax validation and these unit tests.
+
+This preflight is deliberately read-only. It does not patch load commands,
+extract the IPA, change entitlements, sign, repackage, install, or launch
+anything. The user's IPA bytes are not available in the GitHub runner, so a
+real-archive preflight has not yet been run. A passing synthetic parser test
+does not prove the actual IPA will pass; the next step requires the user's
+local IPA and framework paths in a-Shell.
