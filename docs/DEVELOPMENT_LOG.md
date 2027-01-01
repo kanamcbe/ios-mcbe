@@ -166,3 +166,12 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - If supported pack UI cannot provide the requested persistent top-corner buttons or manager behavior, consider a native app-level hook only after feasibility research; no Minecraft source is available, and binary patching is high-risk/update-fragile.
 - Keep Java Simple Voice Chat as a later, separate compatibility project; a Java JAR cannot simply be loaded by Bedrock iOS.
 - No IPA modification, signing, install, or launch. Continue one-feature-at-a-time with verification after each stage.
+
+## 2027-01-01 — Stable item-use trigger candidate identified
+
+- Targeted official Microsoft Learn search found stable `world.afterEvents.itemUse`, which fires when a player successfully uses an item.
+- This provides a better candidate than pre-release chat-send hooks for a dedicated BeMod controller item. The controller can dispatch to Debug visibility toggle or ModMenu form.
+- Avoid ordinary-item hijacking; define a dedicated controller item and validate its custom-item definition, event payload, and iOS touch interaction.
+- Current server module docs list stable 2.11.0 as available by Minecraft 1.26.60; 1.26.71 is newer, but actual iOS pack load remains untested.
+- No code, pack, IPA modification, signing, installation, or in-game test yet.
+- Next: inspect exact event payload/custom-item requirements, implement minimal behavior pack, validate syntax, then ask user to import and test one step at a time.
