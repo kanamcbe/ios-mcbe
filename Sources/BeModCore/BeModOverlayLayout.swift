@@ -54,7 +54,7 @@ public struct BeModOverlayLayout: Equatable, Sendable {
             // Two top-row shortcuts and the bottom toggle must all fit without
             // overlapping, even when the host view is short or narrow.
             let horizontalLimit = max(0, (availableWidth - (2 * margin) - spacing) / 2)
-            let verticalLimit = max(0, (availableHeight - (2 * margin)) / 2)
+            let verticalLimit = max(0, (availableHeight - (2 * margin) - spacing) / 2)
             diameter = min(preferredDiameter, horizontalLimit, verticalLimit)
         } else {
             diameter = min(
