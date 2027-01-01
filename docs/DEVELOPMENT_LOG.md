@@ -198,3 +198,17 @@ Next: add a controlled extraction/staging layer that rechecks local ZIP headers 
 - SVC project listing reports ARR; do not copy/repackage its code without permission. Protocol compatibility and code reuse are separate issues.
 - No voice feature implementation or interoperability test has occurred.
 - Sources: https://dev.modrepo.de/minecraft/voicechat/faq ; https://dev.modrepo.de/minecraft/voicechat/wiki/server_setup ; https://modrinth.com/mod/simple-voice-chat ; https://github.com/MinceraftMC/Sonus
+
+
+## 2027-01-01 — iOS native Bedrock MOD feasibility research
+
+- Added `docs/IOS_NATIVE_MOD_FEASIBILITY.md` covering the four requested areas: native MOD feasibility, Minecraft↔BeMod integration, iOS signing/sandbox constraints, and module load/disable/settings lifecycle.
+- Updated `docs/ARCHITECTURE.md` to make the product definition explicit: BeMod is a genuine Bedrock iOS MOD framework, not merely an Add-On/resource-pack manager.
+- Main technical conclusion: a separate sandboxed BeMod app cannot simply inject into or access stock Minecraft's process. The leading hypothesis is an embedded, version-pinned Minecraft-side integration shim that calls a BeMod host. This call path is not yet proven.
+- An embedded interpreted/WASM runtime is a candidate for user modules, but it still depends on a working game bridge and limited host API. Downloaded native dylibs are not the default plan because iOS code-signing/library-validation rules constrain executable loading.
+- Clarified lifecycle states: discovered, validated, installed, enabled, loaded, running, failed/blocked. ModMenu must reflect real host state. Native unload/hot-disable is not promised; restart may be required.
+- Sources reviewed: Apple Platform Security (code signing and dynamic libraries), Apple shared-data/App Groups documentation, Apple provisioning-profile and App Store executable-code rules, Microsoft Bedrock documentation, and community iOS native Bedrock compiler guidance.
+- This is desktop research plus historical user-reported read-only IPA observations. No new IPA inspection was performed in this step. No source code for a loader was written; no IPA was patched, re-signed, installed or launched; no in-game test occurred.
+- Next proof sequence: identify a concrete call path → prove a harmless embedded host call → prove one verified game callback → implement one toy module lifecycle → connect ModMenu.
+- Research commit: `87c96efd9ac63fb7a892bb6058f7b2b3ba8c83ee`
+- Architecture commit: `ceb7f38d055d501e83f15a6c996135e4b552e7c7`
