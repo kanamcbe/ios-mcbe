@@ -17,6 +17,7 @@ public final class BeModOverlayView: UIView {
     private let modsButton = UIButton(type: .system)
     private let settingsButton = UIButton(type: .system)
     private let toggleButton = UIButton(type: .system)
+    private let panelView = BeModMenuPanelView()
 
     public init(scale: BeModMenuScale = .medium) {
         self.scale = scale
@@ -32,6 +33,8 @@ public final class BeModOverlayView: UIView {
         addSubview(modsButton)
         addSubview(settingsButton)
         addSubview(toggleButton)
+        panelView.isHidden = true
+        addSubview(panelView)
         isOpaque = false
         backgroundColor = .clear
         accessibilityViewIsModal = false
@@ -45,7 +48,8 @@ public final class BeModOverlayView: UIView {
     /// Only visible BeMod control regions are hit-testable. All other points
     /// return false so UIKit can deliver the touch to Minecraft underneath.
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        currentLayout?.hitTest(point) != nil
+        if !panelView.isHidden && panelView.frame.contains(point) { return true }
+        return currentLayout?.hitTest(point) != nil
     }
 
     public override func layoutSubviews() {
@@ -67,6 +71,14 @@ public final class BeModOverlayView: UIView {
         modsButton.frame = layout.modsFrame ?? .zero
         settingsButton.frame = layout.settingsFrame ?? .zero
         toggleButton.frame = layout.toggleFrame
+        let panelWidth = min(360, max(0, bounds.width - 32))
+        let panelHeight = min(340, max(0, bounds.height - safeAreaInsets.top - safeAreaInsets.bottom - 40))
+        panelView.frame = CGRect(
+            x: (bounds.width - panelWidth) / 2,
+            y: safeAreaInsets.top + max(12, (bounds.height - safeAreaInsets.top - safeAreaInsets.bottom - panelHeight) / 2),
+            width: panelWidth,
+            height: panelHeight
+        )
         for button in [modsButton, settingsButton, toggleButton] {
             button.layer.cornerRadius = button.bounds.width / 2
         }
@@ -105,6 +117,13 @@ public final class BeModOverlayView: UIView {
 
     private func activate(_ action: BeModOverlayAction) {
         let page = model.activate(action)
+        if let page {
+            panelView.show(page: page)
+            panelView.isHidden = false
+            bringSubviewToFront(panelView)
+        } else if action == .toggleOverlay && !model.isExpanded {
+            panelView.isHidden = true
+        }
         guard action == .toggleOverlay || page != nil else { return }
         setNeedsLayout()
         layoutIfNeeded()
