@@ -17,6 +17,7 @@ EXPECTED_APP_ID = "com.mojang.minecraftpe"
 EXPECTED_APP_VERSION = "1.26.71"
 EXPECTED_EXECUTABLE = "minecraftpe"
 EXPECTED_EXECUTABLE_SHA256 = "a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2"
+EXPECTED_EXECUTABLE_UUID = "2420a368-8c38-342d-bb29-73dddf3b0d73"
 EXPECTED_FRAMEWORK_ID = "ios-mcbe.BeModBootstrap"
 EXPECTED_FRAMEWORK_EXECUTABLE = "BeModBootstrap"
 EXPECTED_INSTALL_NAME = "@rpath/BeModBootstrap.framework/BeModBootstrap"
@@ -51,6 +52,7 @@ def parse_macho(data: bytes, label: str) -> dict:
     pos = 32
     loads, rpaths, ids, platforms = [], [], [], []
     has_signature = False
+    uuids = []
     for index in range(ncmds):
         if pos + 8 > end:
             raise PreflightError(f"{label}: truncated load command {index}")
@@ -82,6 +84,11 @@ def parse_macho(data: bytes, label: str) -> dict:
                 raise PreflightError(f"{label}: short build-version command")
             platform, minos, sdk, ntools = struct.unpack_from("<IIII", blob, 8)
             platforms.append({"platform": platform, "minos": minos, "sdk": sdk})
+        elif base_cmd == 0x1B:  # LC_UUID
+            if cmdsize < 24:
+                raise PreflightError(f"{label}: short UUID command")
+            raw_uuid = blob[8:24]
+            uuids.append(f"{raw_uuid[0:4][::-1].hex()}-{raw_uuid[4:6][::-1].hex()}-{raw_uuid[6:8][::-1].hex()}-{raw_uuid[8:10].hex()}-{raw_uuid[10:16].hex()}")
         elif base_cmd == LC_CODE_SIGNATURE:
             has_signature = True
         pos += cmdsize
@@ -90,7 +97,7 @@ def parse_macho(data: bytes, label: str) -> dict:
     return {
         "cpu": cpu, "filetype": filetype, "ncmds": ncmds,
         "loads": loads, "rpaths": rpaths, "ids": ids,
-        "platforms": platforms, "has_signature": has_signature,
+        "platforms": platforms, "has_signature": has_signature, "uuids": uuids,
     }
 
 
@@ -129,6 +136,8 @@ def inspect(ipa_path: Path, framework_path: Path) -> list[str]:
     app_macho = parse_macho(executable, "Minecraft executable")
     if app_macho["filetype"] != 2:
         raise PreflightError("Minecraft main executable is not MH_EXECUTE")
+    if EXPECTED_EXECUTABLE_UUID not in app_macho["uuids"]:
+        raise PreflightError(f"Minecraft executable UUID mismatch: {app_macho['uuids']!r}")
     if "@executable_path/Frameworks" not in app_macho["rpaths"]:
         raise PreflightError("Minecraft executable is missing the expected @executable_path/Frameworks rpath")
     if not any(p["platform"] == PLATFORM_IOS for p in app_macho["platforms"]):
@@ -156,6 +165,7 @@ def inspect(ipa_path: Path, framework_path: Path) -> list[str]:
         f"IPA: {ipa_path}",
         f"Minecraft: {EXPECTED_APP_ID} {EXPECTED_APP_VERSION}",
         f"Minecraft executable SHA-256: {digest}",
+        f"Minecraft executable UUID: {app_macho['uuids'][0]}",
         f"Minecraft rpaths: {', '.join(app_macho['rpaths'])}",
         f"Minecraft linked frameworks: {len(app_macho['loads'])}",
         f"BeMod framework: {fw_info.get('CFBundleIdentifier')}",
