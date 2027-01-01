@@ -511,3 +511,29 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
   claimed.
 - Next: inspect the Actions run; fix any real failures; then package and inspect
   a proper framework bundle before considering any IPA integration.
+
+
+## 2027-01-01 — iPhone-side framework artifact inspection
+
+- User downloaded and extracted the CI artifact, copied
+  `BeModBootstrap.framework` into a-Shell Documents, and inspected it read-only.
+- Observed executable size 87,328 bytes; Info.plist size 758 bytes;
+  bundle ID `ios-mcbe.BeModBootstrap`; minimum OS iOS 16.0.
+- Python Mach-O parser reported magic `0xfeedfacf`, CPU `0x0100000c`
+  (ARM64), file type 6 (`MH_DYLIB`), and 24 load commands.
+- Parsed `LC_ID_DYLIB` as
+  `@rpath/BeModBootstrap.framework/BeModBootstrap`.
+- Observed dependencies: Foundation, libobjc.A.dylib, libSystem.B.dylib,
+  and libswiftCore.dylib. No `LC_RPATH` or `LC_CODE_SIGNATURE` was
+  reported; CI intentionally builds the distributable framework unsigned.
+- A first multiline a-Shell command was interpreted as shell commands because
+  of quoting/newline handling; replaced it with a one-line Python invocation,
+  which produced the successful results above. No files were modified.
+- This confirms structural Mach-O/framework metadata only. It does not prove
+  cryptographic signing validity, host-app compatibility, SideStore signing,
+  installation, or in-process loading.
+- Original Minecraft IPA remains untouched.
+- Next: implement a read-only integration preflight for exact IPA identity,
+  executable hash, existing rpath/framework layout, and candidate framework
+  metadata. Fail closed on any mismatch. Do not patch the executable or
+  re-sign an IPA before the signing and rollback workflow is established.
