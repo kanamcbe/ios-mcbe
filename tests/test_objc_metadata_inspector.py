@@ -71,6 +71,20 @@ class RelativeMethodListTests(unittest.TestCase):
         self.assertEqual(name, "minecraftpeViewControllerBase")
         self.assertEqual(layout, "rw+8")
 
+    def test_discovers_class_from_objc_classlist(self):
+        image = MemoryImage()
+        image.sections = [INSPECTOR.Section("__DATA_CONST", "__objc_classlist", 0x9000, 8)]
+        class_address, ro_address, name_address = 0x1000, 0x3000, 0x4000
+        image.put(0x9000, struct.pack("<Q", class_address))
+        image.put(class_address + 32, struct.pack("<Q", ro_address))
+        image.put(ro_address, bytes(72))
+        image.put(ro_address + 24, struct.pack("<Q", name_address))
+        image.put(name_address, b"minecraftpeViewControllerBase\\0")
+        self.assertEqual(
+            INSPECTOR.find_class_addresses(image, "minecraftpeViewControllerBase"),
+            [class_address],
+        )
+
     def test_decodes_direct_relative_selector_and_imp(self):
         image = MemoryImage()
         base = 0x1000
