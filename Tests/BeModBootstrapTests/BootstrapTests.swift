@@ -17,6 +17,22 @@ final class BootstrapTests: XCTestCase {
         )
     }
 
+    func testHostAdapterRegistrationRejectsMissingTable() {
+        XCTAssertEqual(
+            BeModRegisterHostBridgeV1(nil),
+            Int32(BEMOD_BRIDGE_INVALID_ARGUMENT)
+        )
+    }
+
+    func testRuntimeClientReportsAdapterNotReady() {
+        XCTAssertThrowsError(try BeModHostBridgeClient.hostInfo()) { error in
+            XCTAssertEqual(
+                error as? BeModHostBridgeClientError,
+                .adapterNotReady
+            )
+        }
+    }
+
     func testBootstrapInitializesAndIsIdempotent() {
         XCTAssertEqual(BeModInitialize(), 1)
         XCTAssertEqual(BeModGetStatus(), 1)
