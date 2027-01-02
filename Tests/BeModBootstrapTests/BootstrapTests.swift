@@ -10,6 +10,13 @@ final class BootstrapTests: XCTestCase {
         )
     }
 
+    func testHostBridgeQueryRejectsMissingOutput() {
+        XCTAssertEqual(
+            BeModHostBridgeQueryHostInfoV1(nil, nil),
+            Int32(BEMOD_BRIDGE_INVALID_ARGUMENT)
+        )
+    }
+
     func testBootstrapInitializesAndIsIdempotent() {
         XCTAssertEqual(BeModInitialize(), 1)
         XCTAssertEqual(BeModGetStatus(), 1)
