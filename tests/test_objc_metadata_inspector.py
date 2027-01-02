@@ -86,6 +86,26 @@ class RelativeMethodListTests(unittest.TestCase):
         self.assertIn("IMP=0x2000", lines[1])
         self.assertIn("types=v16@0:8", lines[1])
 
+    def test_finds_exact_method_and_type_encoding(self):
+        image = MemoryImage()
+        base, entry = 0x6000, 0x6008
+        image.put(base, struct.pack("<II", 0xC000000C, 1))
+        image.put(entry, struct.pack("<iii", 0x6100 - entry,
+                                     0x6120 - (entry + 4),
+                                     0x7000 - (entry + 8)))
+        image.put(0x6100, b"viewDidLoad\\0")
+        image.put(0x6120, b"v16@0:8\\0")
+        types, imp = INSPECTOR.find_method(image, base, "viewDidLoad")
+        self.assertEqual(types, "v16@0:8")
+        self.assertEqual(imp, 0x7000)
+
+    def test_rejects_missing_required_method(self):
+        image = MemoryImage()
+        base = 0x8000
+        image.put(base, struct.pack("<II", 0xC000000C, 0))
+        with self.assertRaisesRegex(INSPECTOR.InspectError, "required selector not found"):
+            INSPECTOR.find_method(image, base, "viewDidLoad")
+
     def test_decodes_indirect_relative_selector_reference(self):
         image = MemoryImage()
         base = 0x3000
