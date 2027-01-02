@@ -85,10 +85,27 @@ class MachO:
         return struct.unpack("<i", self.read(vmaddr, 4))[0]
 
     def cstring(self, vmaddr: int, limit: int = 4096) -> str:
-        off = self.offset(vmaddr)
+        try:
+            off = self.offset(vmaddr)
+        except InspectError as exc:
+            raise InspectError(f"string pointer 0x{vmaddr:x} is not file-backed: {exc}") from exc
         end = self.data.find(b"\0", off, min(len(self.data), off + limit))
         if end < 0:
-            raise InspectError(f"unterminated string at 0x{vmaddr:x}")
+            owner = next(
+                (seg for seg in self.segments
+                 if seg.vmaddr <= vmaddr < seg.vmaddr + seg.filesize),
+                None,
+            )
+            segment = (
+                f"{owner.name} vm=0x{owner.vmaddr:x} file=0x{owner.fileoff:x} "
+                f"filesize=0x{owner.filesize:x}"
+                if owner else "no file-backed segment"
+            )
+            sample = self.data[off:off + 32].hex()
+            raise InspectError(
+                f"unterminated string at VM 0x{vmaddr:x} (file offset 0x{off:x}; "
+                f"{segment}; first32={sample})"
+            )
         return self.data[off:end].decode("utf-8", "replace")
 
 
