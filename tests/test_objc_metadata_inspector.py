@@ -56,6 +56,7 @@ class RelativeMethodListTests(unittest.TestCase):
         image = MemoryImage()
         class_address, rw_address, ro_address = 0x1000, 0x2000, 0x3000
         name_address, methods_address = 0x4000, 0x5000
+        image.put(class_address, bytes(40))
         image.put(class_address + 32, struct.pack("<Q", rw_address | 7))
         image.put(rw_address + 8, struct.pack("<Q", ro_address))
         image.put(ro_address, bytes(72))
