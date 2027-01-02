@@ -189,6 +189,39 @@ def describe_ivars(macho: MachO, list_address: int) -> list[str]:
     return lines
 
 
+def resolve_class_ro(macho: MachO, data_bits: int) -> tuple[int, bytes, str, str]:
+    """Resolve class_t.data as direct class_ro_t or realized class_rw_t.
+
+    For the 64-bit objc4 class_rw_t layout, the class_ro_t pointer is at +24.
+    Validate the candidate's name string and method-list header before using it.
+    """
+    data_address = objc_data_pointer(data_bits)
+    candidates = [("direct", data_address)]
+    try:
+        candidates.append(("rw", objc_data_pointer(macho.u64(data_address + 24))))
+    except InspectError:
+        pass
+    failures = []
+    for layout, ro_address in candidates:
+        try:
+            ro = macho.read(ro_address, 72)
+            name_address = pointer(struct.unpack_from("<Q", ro, 24)[0])
+            name = macho.cstring(name_address)
+            if not name or name.startswith("<"):
+                raise InspectError("class name is not a valid file-backed string")
+            methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
+            if methods_address:
+                flags, count = struct.unpack("<II", macho.read(methods_address, 8))
+                relative = bool(flags & 0x80000000)
+                stride = flags & 0xffff
+                if count > 10000 or stride < (12 if relative else 24) or stride > 256:
+                    raise InspectError("implausible method-list header")
+            return ro_address, ro, name, layout
+        except (InspectError, struct.error) as exc:
+            failures.append(f"{layout}@0x{ro_address:x}: {exc}")
+    raise InspectError("cannot resolve class_ro_t (" + "; ".join(failures) + ")")
+
+
 def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]:
     # User-supplied class addresses may retain arm64e/PAC high bits from a
     # previous pointer dump. Normalize them to the 48-bit Mach-O VM address.
@@ -198,18 +231,15 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
         isa = pointer(macho.u64(class_address))
         superclass = pointer(macho.u64(class_address + 8))
         data_bits = macho.u64(class_address + 32)
-        ro_address = objc_data_pointer(data_bits)
-        ro = macho.read(ro_address, 72)
-        name_address = pointer(struct.unpack_from("<Q", ro, 24)[0])
+        ro_address, ro, name, layout = resolve_class_ro(macho, data_bits)
         methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
         ivars_address = pointer(struct.unpack_from("<Q", ro, 48)[0])
-        name = macho.cstring(name_address)
     except (InspectError, struct.error) as exc:
         raise InspectError(f"class at 0x{class_address:x}: {exc}") from exc
 
     lines = [
         f"{indent}CLASS {name} @0x{class_address:x}",
-        f"{indent}  superclass=0x{superclass:x} metaclass=0x{isa:x} class_ro=0x{ro_address:x}",
+        f"{indent}  superclass=0x{superclass:x} metaclass=0x{isa:x} class_ro=0x{ro_address:x} layout={layout}",
     ]
     lines.extend(indent + x for x in describe_methods(macho, methods_address, "instance methods"))
     lines.extend(indent + x for x in describe_ivars(macho, ivars_address))
