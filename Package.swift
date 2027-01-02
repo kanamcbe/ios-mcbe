@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "BeModCore"),
         .target(
             name: "BeModBootstrap",
-            dependencies: ["BeModBootstrapEntry"]
+            dependencies: ["BeModBootstrapEntry", "BeModCore"]
         ),
         .target(
             name: "BeModBootstrapEntry",
