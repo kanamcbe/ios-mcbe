@@ -2,6 +2,9 @@
 #include <objc/message.h>
 #include <objc/runtime.h>
 #include <dispatch/dispatch.h>
+#include <TargetConditionals.h>
+
+#if TARGET_OS_IOS
 #include <stdbool.h>
 #include <stdio.h>
 #if defined(__APPLE__)
@@ -85,3 +88,5 @@ void BeModInstallMinecraftUIKitHook(void) {
 
 
 
+
+#endif /* TARGET_OS_IOS */
