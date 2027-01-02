@@ -1,4 +1,5 @@
 #include "BeModBootstrapEntry.h"
+#include "BeModHostBridge.h"
 
 #if defined(__APPLE__)
 #include <os/log.h>
