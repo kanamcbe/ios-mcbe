@@ -2,6 +2,7 @@
 #define BEMOD_BOOTSTRAP_ENTRY_H
 
 #include <stdint.h>
+#include "BeModHostBridge.h"
 
 #ifdef __cplusplus
 extern "C" {
