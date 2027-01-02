@@ -216,3 +216,25 @@ This does not pass HB0-HB3. The version-specific Minecraft adapter cannot be
 implemented safely until the exact target's class/view lifecycle and a viable
 in-process loading/signing path are verified. The current UIKit hook remains
 an unverified attachment attempt and is not treated as the provider.
+
+
+## 2027-01-02 — Read-only game snapshot path and mock provider tests
+
+Added `BeModCopyGameSnapshotV1` in the native entry layer. It checks that a
+provider is registered, revalidates host metadata/capabilities, requires the
+snapshot capability and callback, and returns only a copied
+`BeModGameSnapshotV1`. It rejects undersized results and unknown game phases,
+and clears the output on provider failure.
+
+The Swift Runtime client now exposes `gameSnapshot()` as a value-only
+`BeModGameRuntimeSnapshot`; no host-owned pointer crosses the API boundary.
+
+A dedicated C test-support target supplies:
+- a valid mock provider advertising diagnostics and game snapshots;
+- a mock snapshot reporting an in-world phase;
+- a malformed provider whose build identifier is not NUL-terminated.
+
+Tests exercise metadata validation, malformed-provider rejection, and the
+mock snapshot callback. These are mock-host unit tests, not a Minecraft
+adapter or in-game signal. The actual Minecraft adapter remains unimplemented
+until HB0/HB1 evidence identifies a safe and reachable in-process entry path.
