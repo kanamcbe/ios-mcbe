@@ -197,10 +197,11 @@ def resolve_class_ro(macho: MachO, data_bits: int) -> tuple[int, bytes, str, str
     """
     data_address = objc_data_pointer(data_bits)
     candidates = [("direct", data_address)]
-    try:
-        candidates.append(("rw", objc_data_pointer(macho.u64(data_address + 24))))
-    except InspectError:
-        pass
+    for offset in (8, 24):
+        try:
+            candidates.append((f"rw+{offset}", objc_data_pointer(macho.u64(data_address + offset))))
+        except InspectError:
+            pass
     failures = []
     for layout, ro_address in candidates:
         try:
