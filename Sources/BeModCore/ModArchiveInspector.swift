@@ -148,16 +148,20 @@ public enum ModArchiveInspector {
             guard uncompressed <= limits.maximumEntryBytes else {
                 throw ModArchiveError.entryTooLarge(path)
             }
-            guard totalUncompressed <= limits.maximumTotalUncompressedBytes - min(
-                uncompressed, limits.maximumTotalUncompressedBytes
-            ) else {
+            guard uncompressed <= limits.maximumTotalUncompressedBytes,
+                  totalUncompressed <= limits.maximumTotalUncompressedBytes - uncompressed else {
                 throw ModArchiveError.totalUncompressedSizeExceeded
             }
             totalUncompressed += uncompressed
 
             if uncompressed > 0 {
-                guard compressed > 0,
-                      uncompressed / compressed <= limits.maximumCompressionRatio else {
+                guard compressed > 0 else {
+                    throw ModArchiveError.suspiciousCompressionRatio(path)
+                }
+                let quotient = uncompressed / compressed
+                let remainder = uncompressed % compressed
+                guard quotient < limits.maximumCompressionRatio
+                    || (quotient == limits.maximumCompressionRatio && remainder == 0) else {
                     throw ModArchiveError.suspiciousCompressionRatio(path)
                 }
             }
