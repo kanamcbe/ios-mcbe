@@ -27,6 +27,13 @@ public struct ModArchiveEntry: Equatable, Sendable {
     public let compressedSize: UInt64
     public let uncompressedSize: UInt64
     public let isDirectory: Bool
+
+    public init(path: String, compressedSize: UInt64, uncompressedSize: UInt64, isDirectory: Bool) {
+        self.path = path
+        self.compressedSize = compressedSize
+        self.uncompressedSize = uncompressedSize
+        self.isDirectory = isDirectory
+    }
 }
 
 public enum ModArchiveError: Error, Equatable, Sendable {
