@@ -60,10 +60,10 @@ final class BeModCapabilityRegistryTests: XCTestCase {
     func testUnavailableProviderCannotBeRequired() throws {
         let registry = BeModCapabilityRegistry()
         try registry.register(Provider("render", availability: .unavailable(reason: "No renderer adapter")))
-        XCTAssertThrowsError(try registry.require(BeModCapabilityID("render")!)) { error in
+        XCTAssertThrowsError(try registry.require(try! BeModCapabilityID("render"))) { error in
             XCTAssertEqual(
                 error as? BeModCapabilityError,
-                .unsupportedCapability(BeModCapabilityID("render")!)
+                .unsupportedCapability(try! BeModCapabilityID("render"))
             )
         }
     }
@@ -72,11 +72,11 @@ final class BeModCapabilityRegistryTests: XCTestCase {
         let registry = BeModCapabilityRegistry()
         try registry.register(Provider("player.read", version: "1.1.0"))
         XCTAssertNoThrow(try registry.require(
-            BeModCapabilityID("player.read")!,
+            try! BeModCapabilityID("player.read"),
             minimumVersion: BeModAPIVersion("1.0")!
         ))
         XCTAssertThrowsError(try registry.require(
-            BeModCapabilityID("player.read")!,
+            try! BeModCapabilityID("player.read"),
             minimumVersion: BeModAPIVersion("1.2")!
         ))
     }
