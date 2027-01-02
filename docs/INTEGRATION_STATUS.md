@@ -395,3 +395,49 @@ IPA modification, signing, installation, or in-game overlay has been completed.
 Inspect the reported superclass at `0x11212e7c8`, then trace the controller's
 view creation/attachment path and the EAGLView ownership relationship using
 read-only binary evidence before choosing any hook point.
+
+## 2027-01-02 — User-side superclass metadata confirms UIKit lifecycle and view fields
+
+The user inspected the superclass address reported by
+`minecraftpeViewController`: `0x11212e7c8`. The address resolves to
+`minecraftpeViewControllerBase` and exposes 63 instance methods and 19 ivars.
+
+Relevant confirmed method metadata:
+
+- UIKit lifecycle: `viewWillAppear:`, `viewWillDisappear:`,
+  `viewDidLoad`, `viewDidUnload`, and `viewDidLayoutSubviews`.
+- Game-view lifecycle: `initView`, `releaseView`, `startAnimation`,
+  `stopAnimation`, `drawFrame`, and `swapBuffers`.
+- Input: `touchesBegan:withEvent:`, `touchesMoved:withEvent:`,
+  `touchesEnded:withEvent:`, and `touchesCancelled:withEvent:`.
+- Main-thread dispatch: `enqueueForMainThread:` and
+  `getMainThreadQueue`.
+
+Relevant ivars and declared Objective-C types:
+
+- `_keyboardView`: `ShowKeyboardView *`, offset 168.
+- `_pointerView`: `UIView *`, offset 176 (0xb0).
+- `context`: `EAGLContext *`, offset 8.
+- `displayLink`: `CADisplayLink *`, offset 120.
+- `_minecraftGame`: unique_ptr to `IMinecraftGame`, offset 16.
+- `_platform`: unique_ptr to `AppPlatform_apple`, offset 24.
+
+This is stronger static evidence that the base controller participates in
+UIKit lifecycle and owns a UIView-typed pointer field. It still does not prove
+that `_pointerView` is the main EAGL game-rendering view, that it is safe to
+overlay, or that the ivar is populated at a particular lifecycle stage.
+The actual EAGLView ownership/attachment relationship must be established
+before using this field.
+
+The reported superclass pointer `0x153b` is not a valid file-backed class
+address in the current inspection and is not interpreted as a resolved
+superclass. No swizzling, pointer dereference in a live process, IPA patch,
+signing, install, or runtime test was performed.
+
+### Next evidence-gathering step
+
+Use read-only disassembly/xref analysis of the verified implementations of
+`initView`, `releaseView`, `viewDidLoad`, and `viewDidLayoutSubviews`
+to identify where the controller creates, stores, adds, and removes its UIKit
+views. Cross-check the `_pointerView` ivar references and EAGLView class
+references. Do not choose a hook based on method names or IMP addresses alone.
