@@ -359,3 +359,39 @@ present in the previously recorded addresses (for example,
 mapping the address into the Mach-O's 48-bit VM range, and a synthetic test
 covers this normalization. This is a decoding accommodation, not proof that
 every pointer in the target binary is already fixed up or safely dereferenceable.
+
+## 2027-01-02 — User-side Objective-C metadata confirmed for Minecraft 1.26.71
+
+The user reran the corrected read-only inspector against the exact IPA and
+confirmed that the three previously known class addresses now resolve to
+coherent Objective-C metadata:
+
+- `minecraftpeViewControllerImpl` at `0x11212e3e0`; its one listed instance
+  method is `awakeFromNib` (IMP `0x10000c000`).
+- `minecraftpeViewController` at `0x11212e750`; its 20 instance methods
+  include `viewDidLoad` (IMP `0x10001b974`), image/document picker methods,
+  orientation/pointer-lock methods, and `createPlatform`. Its three ivars are
+  `mFilePickerSettings` (offset 824), `_documentPickerVC` (840), and
+  `_imagePickerPopoverController` (848).
+- `EAGLView` at `0x11212e840`; its 10 instance methods include
+  `layoutSubviews`, framebuffer/context methods, and
+  `isMultipleTouchEnabled`. Its seven ivars describe framebuffer dimensions,
+  renderbuffer IDs, view scale, and an `EAGLContext`.
+
+The user output also reports `minecraftpeViewController`'s superclass address
+as `0x11212e7c8`. This is the next class metadata target to inspect. The
+`EAGLView` superclass field was reported as `0x1514`, which is not treated
+as a resolved Objective-C class pointer without further validation.
+
+This confirms the selector names and metadata layout are now being parsed
+coherently for these three supplied class addresses. It does **not** prove that
+`viewDidLoad` is safe to swizzle, that the IMP is callable, or that the
+controller owns the actual game-rendering view. No method implementation has
+been disassembled or executed. No lifecycle hook, automatic UIView discovery,
+IPA modification, signing, installation, or in-game overlay has been completed.
+
+### Next inspection
+
+Inspect the reported superclass at `0x11212e7c8`, then trace the controller's
+view creation/attachment path and the EAGLView ownership relationship using
+read-only binary evidence before choosing any hook point.
