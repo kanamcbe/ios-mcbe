@@ -10,6 +10,7 @@
 
 static volatile int32_t bemod_image_loaded = 0;
 static volatile int32_t bemod_initialized = 0;
+static const BeModHostBridgeV1 * volatile bemod_host_bridge = 0;
 
 #if defined(__APPLE__) && TARGET_OS_IOS
 extern void BeModInstallMinecraftUIKitHook(void);
@@ -56,4 +57,36 @@ int32_t BeModBootstrapGetStatus(void) {
 
 const char *BeModBootstrapGetVersion(void) {
     return "0.1.0";
+}
+
+BeModBridgeResult BeModRegisterHostBridgeV1(const BeModHostBridgeV1 *bridge) {
+    BeModHostInfoV1 host_info;
+    BeModBridgeResult result = BeModHostBridgeQueryHostInfoV1(bridge, &host_info);
+    if (result != BEMOD_BRIDGE_OK) {
+        return result;
+    }
+
+    const BeModHostBridgeV1 *expected = 0;
+    if (__atomic_compare_exchange_n(
+            &bemod_host_bridge, &expected, bridge, 0,
+            __ATOMIC_RELEASE, __ATOMIC_ACQUIRE)) {
+        return BEMOD_BRIDGE_OK;
+    }
+
+    return expected == bridge ? BEMOD_BRIDGE_OK : BEMOD_BRIDGE_NOT_READY;
+}
+
+BeModBridgeResult BeModCopyHostInfoV1(BeModHostInfoV1 *out_info) {
+    if (out_info == 0) {
+        return BEMOD_BRIDGE_INVALID_ARGUMENT;
+    }
+
+    const BeModHostBridgeV1 *bridge =
+        __atomic_load_n(&bemod_host_bridge, __ATOMIC_ACQUIRE);
+    if (bridge == 0) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_NOT_READY;
+    }
+
+    return BeModHostBridgeQueryHostInfoV1(bridge, out_info);
 }
