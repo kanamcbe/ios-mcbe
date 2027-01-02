@@ -1,11 +1,6 @@
 import Foundation
 
-/// Pages that can be opened from the floating BeMod overlay.
-public enum BeModMenuPage: String, CaseIterable, Equatable, Sendable {
-    case mods
-    case settings
-}
-
+/// The overlay uses the shared BeModMenuPage navigation type declared in ModMenuModel.swift.
 /// Actions exposed by the in-game floating BeMod overlay.
 public enum BeModOverlayAction: String, CaseIterable, Equatable, Sendable {
     case mods
