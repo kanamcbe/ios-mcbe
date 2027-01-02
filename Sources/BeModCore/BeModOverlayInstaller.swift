@@ -10,9 +10,10 @@ public enum BeModOverlayInstaller {
     @discardableResult
     public static func install(
         in hostView: UIView,
-        scale: BeModMenuScale? = nil
+        scale: BeModMenuScale? = nil,
+        settingsStore: BeModSettingsStore = BeModSettingsStore()
     ) -> BeModOverlayView {
-        let overlay = BeModOverlayView(scale: scale)
+        let overlay = BeModOverlayView(scale: scale, settingsStore: settingsStore)
         overlay.frame = hostView.bounds
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.backgroundColor = .clear
