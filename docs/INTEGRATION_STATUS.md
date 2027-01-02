@@ -505,3 +505,27 @@ pointer offset or another blind hook.
 
 The original IPA remains untouched. No IPA patch, signing, installation, or
 runtime success is claimed.
+
+
+## 2027-01-02 — Objective-C class_rw_t resolution hardening
+
+The ARM64 method inspector's previous implementation treated
+`class_t.data` as a direct `class_ro_t` pointer. That assumption is not
+valid for every realized Objective-C class: the data pointer can refer to a
+`class_rw_t`, whose `ro` pointer is at offset +24 in the 64-bit objc4
+layout. The old parser could therefore interpret unrelated runtime fields as
+the class name and method-list pointers, producing unresolved selectors.
+
+Both `inspect_arm64_methods.py` and `inspect_objc_class_metadata.py` now
+try the direct `class_ro_t` interpretation and then the realized
+`class_rw_t.ro` interpretation. A candidate is accepted only after its
+class-name string and method-list header pass bounds/shape checks. The ARM64
+inspector also validates the requested class name and rejects unresolved
+selectors rather than printing misleading method output.
+
+Synthetic regression tests now cover direct and realized class layouts,
+relative selector/IMP decoding, and rejection of a mismatched expected class.
+These tests establish parser behaviour on controlled memory fixtures only.
+The user's actual IPA has not yet been re-run with this revision, so target
+class resolution and any IMP addresses remain unverified. No hook target is
+approved by this metadata work.
