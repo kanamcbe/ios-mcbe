@@ -482,7 +482,7 @@ def main() -> int:
                 raise InspectError(
                     f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
                 )
-            _, ro, _, _ = resolve_class_ro(macho, macho.pointer_at(pointer(address) + 32))
+            ro_address, _, _, _ = resolve_class_ro(macho, macho.pointer_at(pointer(address) + 32))
             method_list = pointer(macho.pointer_at(ro_address + 32))
             for requirement in args.require_method:
                 if "=" not in requirement:
