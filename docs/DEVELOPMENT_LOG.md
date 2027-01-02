@@ -537,3 +537,33 @@ Further read-only analysis of the user's Minecraft 1.26.71 main executable resol
   executable hash, existing rpath/framework layout, and candidate framework
   metadata. Fail closed on any mismatch. Do not patch the executable or
   re-sign an IPA before the signing and rollback workflow is established.
+
+
+## 2027-01-02 — Automatic Minecraft UIKit attachment implementation
+
+To move beyond the explicit BeModOverlayInstaller API, added a version-pinned
+UIKit lifecycle hook for the Minecraft 1.26.71 Objective-C controller class
+minecraftpeViewController. The C hook resolves the runtime class, verifies it
+is a UIViewController subclass, adds/replaces a subclass-local
+viewDidLayoutSubviews implementation, preserves and calls the previous IMP,
+then forwards the controller's view to a Swift @MainActor attachment bridge.
+The C image constructor schedules installation on the main queue. The
+framework build script now checks that the hook and bridge symbols are exported.
+
+Implementation review notes:
+- The hook targets UIViewController.view and does not assume _pointerView is
+  the render view.
+- class_replaceMethod is applied to the concrete subclass, so an inherited
+  base implementation is overridden only for that subclass.
+- The previous IMP is captured before class_replaceMethod and called first.
+- The overlay installer is idempotent, so repeated layout callbacks should not
+  stack duplicate overlay views.
+- Runtime class lookup and UIViewController ancestry checks fail closed.
+
+Verification boundary: source is committed, but the new hook has not yet
+passed a macOS compile or iOS framework build. No IPA load command was patched,
+no framework was embedded or signed, and no SideStore installation or in-game
+launch has been performed. The controller's actual view hierarchy and touch
+behaviour remain to be confirmed on device. Do not report Minecraft as
+connected until the hook log and visible overlay are observed in the actual
+Minecraft process.
