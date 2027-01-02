@@ -38,14 +38,12 @@ public final class BeModOverlayView: UIView {
             guard let self else { return }
             self.settings = settings
             self.scale = settings.menuScale
-            self.toggleButton.isHidden = !settings.showMenuShortcut
             self.setNeedsLayout()
         })
 
         modsButton.addTarget(self, action: #selector(openMods), for: .touchUpInside)
         settingsButton.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
         toggleButton.addTarget(self, action: #selector(toggleMenu), for: .touchUpInside)
-        toggleButton.isHidden = !loadedSettings.showMenuShortcut
 
         addSubview(modsButton)
         addSubview(settingsButton)
@@ -91,7 +89,6 @@ public final class BeModOverlayView: UIView {
         modsButton.frame = layout.modsFrame ?? .zero
         settingsButton.frame = layout.settingsFrame ?? .zero
         toggleButton.frame = layout.toggleFrame
-        toggleButton.isHidden = !settings.showMenuShortcut
         let panelWidth = min(360, max(0, bounds.width - 32))
         let panelHeight = min(340, max(0, bounds.height - safeAreaInsets.top - safeAreaInsets.bottom - 40))
         panelView.frame = CGRect(
