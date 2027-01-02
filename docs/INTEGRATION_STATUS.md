@@ -529,3 +529,17 @@ These tests establish parser behaviour on controlled memory fixtures only.
 The user's actual IPA has not yet been re-run with this revision, so target
 class resolution and any IMP addresses remain unverified. No hook target is
 approved by this metadata work.
+
+
+### Layout-offset correction
+
+A cross-check against Apple's current open-source objc4 header found that the
+current `class_rw_t` stores its `ro_or_rw_ext` pointer at offset +8 (after
+the flags/witness/index fields), not +24. Older objc4 layouts also place the
+`ro` pointer at +8 after flags/version. The earlier +24-only assumption in
+the first pass was therefore too narrow. Both inspectors now probe +8 first
+and retain +24 as a compatibility candidate, accepting only candidates whose
+class name and method-list header validate. Synthetic fixtures were corrected
+to model the +8 layout. This is still not proof of the exact pointer encoding
+or fixup state in the user's Minecraft executable; the actual IPA run remains
+the decisive next check.
