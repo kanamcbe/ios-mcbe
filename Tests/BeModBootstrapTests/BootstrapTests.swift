@@ -4,7 +4,10 @@ import BeModBootstrapEntry
 
 final class BootstrapTests: XCTestCase {
     func testHostBridgeRejectsMissingTable() {
-        XCTAssertEqual(BeModHostBridgeValidateV1(nil), BEMOD_BRIDGE_INVALID_ARGUMENT)
+        XCTAssertEqual(
+            BeModHostBridgeValidateV1(nil),
+            Int32(BEMOD_BRIDGE_INVALID_ARGUMENT)
+        )
     }
 
     func testBootstrapInitializesAndIsIdempotent() {
