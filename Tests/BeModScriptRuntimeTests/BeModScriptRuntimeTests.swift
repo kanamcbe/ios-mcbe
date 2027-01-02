@@ -25,6 +25,9 @@ final class BeModScriptRuntimeTests: XCTestCase {
         )
 
         XCTAssertEqual(module.state, .loaded)
+        XCTAssertFalse(module.isEnabled)
+        module.enable()
+        XCTAssertTrue(module.isEnabled)
         let visible = module.dispatch(
             hook: "minecraft.entity.should_render",
             payload: ["visible": true]
