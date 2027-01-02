@@ -61,6 +61,29 @@ class RelativeMethodListTests(unittest.TestCase):
         self.assertEqual(next_delta, 2)
         self.assertTrue(bind)
 
+    def test_parses_chained_fixups_and_resolves_vm_pointer(self):
+        data = bytearray(0x500)
+        struct.pack_into(
+            "<IiiIIIII", data, 0, INSPECTOR.MH_MAGIC_64,
+            INSPECTOR.CPU_TYPE_ARM64, 0, 2, 2, 88, 0, 0
+        )
+        struct.pack_into(
+            "<II16sQQQQiiII", data, 32, INSPECTOR.LC_SEGMENT_64, 72,
+            b"__DATA_CONST", 0x100000000, 0x1000, 0x200, 0x200,
+            3, 3, 0, 0
+        )
+        struct.pack_into(
+            "<IIII", data, 104, INSPECTOR.LC_DYLD_CHAINED_FIXUPS,
+            16, 0x400, 60
+        )
+        struct.pack_into("<7I", data, 0x400, 0, 28, 0, 0, 0, 0, 0)
+        struct.pack_into("<II", data, 0x41C, 1, 8)
+        struct.pack_into("<IHHQIH", data, 0x424, 24, 0x1000, 2, 0, 0, 1)
+        struct.pack_into("<H", data, 0x43A, 0x10)
+        struct.pack_into("<Q", data, 0x210, 0x100000080)
+        macho = INSPECTOR.MachO(bytes(data))
+        self.assertEqual(macho.pointer_at(0x100000010), 0x100000080)
+
     def test_strips_high_pointer_authentication_bits(self):
         self.assertEqual(INSPECTOR.pointer(0x1000011212E3E0), 0x11212E3E0)
 
