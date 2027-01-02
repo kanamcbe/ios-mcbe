@@ -167,6 +167,9 @@ def describe_ivars(macho: MachO, list_address: int) -> list[str]:
 
 
 def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]:
+    # User-supplied class addresses may retain arm64e/PAC high bits from a
+    # previous pointer dump. Normalize them to the 48-bit Mach-O VM address.
+    class_address = pointer(class_address)
     indent = "  " * depth
     try:
         isa = pointer(macho.u64(class_address))
