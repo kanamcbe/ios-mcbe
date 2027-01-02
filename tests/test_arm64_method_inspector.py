@@ -47,7 +47,7 @@ class ClassLayoutTests(unittest.TestCase):
         cls, rw, ro, name, methods = 0x1000, 0x2000, 0x3000, 0x4000, 0x5000
         image.put(cls + 32, struct.pack("<Q", (rw if realized else ro) | 7))
         if realized:
-            image.put(rw + 24, struct.pack("<Q", ro))
+            image.put(rw + 8, struct.pack("<Q", ro))
         image.put(ro, bytes(72))
         image.put(ro + 24, struct.pack("<Q", name))
         image.put(ro + 32, struct.pack("<Q", methods))
@@ -72,7 +72,7 @@ class ClassLayoutTests(unittest.TestCase):
         image = self.make_class(True)
         ro, name, methods, layout = INSPECTOR.class_ro(image, 0x1000)
         self.assertEqual((ro, name, methods, layout),
-                         (0x3000, "minecraftpeViewControllerBase", 0x5000, "rw"))
+                         (0x3000, "minecraftpeViewControllerBase", 0x5000, "rw+8"))
 
     def test_decodes_methods_after_rw_resolution(self):
         image = self.make_class(True)
