@@ -28,6 +28,9 @@ class MemoryImage:
     def u64(self, address):
         return struct.unpack("<Q", self.read(address, 8))[0]
 
+    def pointer_at(self, address):
+        return self.u64(address)
+
     def i32(self, address):
         return struct.unpack("<i", self.read(address, 4))[0]
 
