@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Read-only Objective-C class metadata inspector for a 64-bit Mach-O in an IPA.
+
+This tool does not extract or modify the IPA. It follows known class VM
+addresses and reports class/ivar/method metadata, including relative method
+lists. It is an inspection aid, not a runtime hook generator.
+"""
+from __future__ import annotations
+
+import argparse
+import struct
+import sys
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+MH_MAGIC_64 = 0xFEEDFACF
+LC_SEGMENT_64 = 0x19
+CPU_TYPE_ARM64 = 0x0100000C
+POINTER_MASK = 0x0000FFFFFFFFFFF8
+
+
+class InspectError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Segment:
+    name: str
+    vmaddr: int
+    vmsize: int
+    fileoff: int
+    filesize: int
+
+
+class MachO:
+    def __init__(self, data: bytes):
+        self.data = data
+        if len(data) < 32:
+            raise InspectError("truncated Mach-O header")
+        magic, cpu, _, _, ncmds, sizeofcmds, _, _ = struct.unpack_from(
+            "<IiiIIIII", data, 0
+        )
+        if magic != MH_MAGIC_64 or cpu != CPU_TYPE_ARM64:
+            raise InspectError("expected a 64-bit ARM64 little-endian Mach-O")
+        command_end = 32 + sizeofcmds
+        if command_end > len(data):
+            raise InspectError("load-command area exceeds file")
+        self.segments: list[Segment] = []
+        pos = 32
+        for index in range(ncmds):
+            if pos + 8 > command_end:
+                raise InspectError(f"truncated load command {index}")
+            cmd, cmdsize = struct.unpack_from("<II", data, pos)
+            if cmdsize < 8 or pos + cmdsize > command_end:
+                raise InspectError(f"invalid load command size at {index}")
+            if cmd == LC_SEGMENT_64:
+                if cmdsize < 72:
+                    raise InspectError("short LC_SEGMENT_64")
+                fields = struct.unpack_from("<II16sQQQQiiII", data, pos)
+                name = fields[2].split(b"\\0", 1)[0].decode("ascii", "replace")
+                vmaddr, vmsize, fileoff, filesize = fields[3:7]
+                if fileoff + filesize > len(data):
+                    raise InspectError(f"segment {name} exceeds file")
+                self.segments.append(Segment(name, vmaddr, vmsize, fileoff, filesize))
+            pos += cmdsize
+        if pos != command_end:
+            raise InspectError("load-command byte count mismatch")
+
+    def offset(self, vmaddr: int, size: int = 1) -> int:
+        for seg in self.segments:
+            delta = vmaddr - seg.vmaddr
+            if 0 <= delta and delta + size <= seg.filesize:
+                return seg.fileoff + delta
+        raise InspectError(f"VM address is not file-backed: 0x{vmaddr:x}")
+
+    def read(self, vmaddr: int, size: int) -> bytes:
+        off = self.offset(vmaddr, size)
+        return self.data[off:off + size]
+
+    def u64(self, vmaddr: int) -> int:
+        return struct.unpack("<Q", self.read(vmaddr, 8))[0]
+
+    def i32(self, vmaddr: int) -> int:
+        return struct.unpack("<i", self.read(vmaddr, 4))[0]
+
+    def cstring(self, vmaddr: int, limit: int = 4096) -> str:
+        off = self.offset(vmaddr)
+        end = self.data.find(b"\\0", off, min(len(self.data), off + limit))
+        if end < 0:
+            raise InspectError(f"unterminated string at 0x{vmaddr:x}")
+        return self.data[off:end].decode("utf-8", "replace")
+
+
+def pointer(value: int) -> int:
+    return value & POINTER_MASK
+
+
+def safe_string(macho: MachO, address: int) -> str:
+    if not address:
+        return "-"
+    try:
+        return macho.cstring(address)
+    except InspectError:
+        return f"<unresolved@0x{address:x}>"
+
+
+def describe_methods(macho: MachO, list_address: int, label: str) -> list[str]:
+    if not list_address:
+        return [f"  {label}: none"]
+    flags, count = struct.unpack("<II", macho.read(list_address, 8))
+    relative = bool(flags & 0x80000000)
+    direct_selectors = bool(flags & 0x40000000)
+    stride = flags & 0x0000FFFF
+    minimum = 12 if relative else 24
+    if stride < minimum or stride > 256:
+        raise InspectError(
+            f"{label}: implausible entry size {stride} (flags 0x{flags:08x})"
+        )
+    if count > 10000:
+        raise InspectError(f"{label}: implausible method count {count}")
+    lines = [
+        f"  {label}: count={count}, entrySize={stride}, "
+        f"relative={relative}, directSelectors={direct_selectors}"
+    ]
+    for index in range(count):
+        entry = list_address + 8 + index * stride
+        if relative:
+            name_target = entry + macho.i32(entry)
+            types_target = entry + 4 + macho.i32(entry + 4)
+            imp = entry + 8 + macho.i32(entry + 8)
+            if not direct_selectors:
+                try:
+                    name_target = pointer(macho.u64(name_target))
+                except InspectError:
+                    name_target = 0
+        else:
+            name_target = pointer(macho.u64(entry))
+            types_target = pointer(macho.u64(entry + 8))
+            imp = pointer(macho.u64(entry + 16))
+        selector = safe_string(macho, name_target)
+        types = safe_string(macho, types_target)
+        lines.append(f"    [{index:02d}] {selector}  types={types}  IMP=0x{imp:x}")
+    return lines
+
+
+def describe_ivars(macho: MachO, list_address: int) -> list[str]:
+    if not list_address:
+        return ["  ivars: none"]
+    stride, count = struct.unpack("<II", macho.read(list_address, 8))
+    if stride < 32 or stride > 256 or count > 4096:
+        raise InspectError(f"implausible ivar list header: entrySize={stride}, count={count}")
+    lines = [f"  ivars: count={count}, entrySize={stride}"]
+    for index in range(count):
+        entry = list_address + 8 + index * stride
+        offset_pointer = pointer(macho.u64(entry))
+        name_pointer = pointer(macho.u64(entry + 8))
+        type_pointer = pointer(macho.u64(entry + 16))
+        try:
+            offset = macho.i32(offset_pointer) if offset_pointer else -1
+        except InspectError:
+            offset = -1
+        name = safe_string(macho, name_pointer)
+        types = safe_string(macho, type_pointer)
+        lines.append(f"    [{index:02d}] {name}  type={types}  offset={offset}")
+    return lines
+
+
+def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]:
+    indent = "  " * depth
+    try:
+        isa = pointer(macho.u64(class_address))
+        superclass = pointer(macho.u64(class_address + 8))
+        data_bits = macho.u64(class_address + 32)
+        ro_address = pointer(data_bits)
+        ro = macho.read(ro_address, 72)
+        name_address = pointer(struct.unpack_from("<Q", ro, 24)[0])
+        methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
+        ivars_address = pointer(struct.unpack_from("<Q", ro, 48)[0])
+        name = macho.cstring(name_address)
+    except (InspectError, struct.error) as exc:
+        raise InspectError(f"class at 0x{class_address:x}: {exc}") from exc
+
+    lines = [
+        f"{indent}CLASS {name} @0x{class_address:x}",
+        f"{indent}  superclass=0x{superclass:x} metaclass=0x{isa:x} class_ro=0x{ro_address:x}",
+    ]
+    lines.extend(indent + x for x in describe_methods(macho, methods_address, "instance methods"))
+    lines.extend(indent + x for x in describe_ivars(macho, ivars_address))
+
+    if isa:
+        try:
+            meta_ro_address = pointer(macho.u64(isa + 32))
+            meta_ro = macho.read(meta_ro_address, 72)
+            class_methods = pointer(struct.unpack_from("<Q", meta_ro, 32)[0])
+            lines.extend(indent + x for x in describe_methods(macho, class_methods, "class methods"))
+        except (InspectError, struct.error) as exc:
+            lines.append(f"{indent}  class methods: unresolved ({exc})")
+    return lines
+
+
+def load_executable(path: Path, member: str | None) -> bytes:
+    if path.suffix.lower() == ".ipa":
+        with zipfile.ZipFile(path, "r") as archive:
+            candidates = [n for n in archive.namelist()
+                          if n.endswith("/minecraftpe.app/minecraftpe")]
+            if member:
+                candidates = [n for n in candidates if n == member]
+            if len(candidates) != 1:
+                raise InspectError(f"expected one Minecraft executable, found {len(candidates)}")
+            return archive.read(candidates[0])
+    return path.read_bytes()
+
+
+def parse_class_arg(value: str) -> tuple[str, int]:
+    if "=" not in value:
+        raise argparse.ArgumentTypeError("use NAME=0xVMADDRESS")
+    name, raw = value.split("=", 1)
+    try:
+        address = int(raw, 0)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid address: {raw}") from exc
+    if not name or address <= 0:
+        raise argparse.ArgumentTypeError("class name and positive address are required")
+    return name, address
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path, help="Minecraft IPA or extracted minecraftpe executable")
+    parser.add_argument("--class", dest="classes", action="append", type=parse_class_arg,
+                        required=True, metavar="NAME=0xADDRESS",
+                        help="known Objective-C class VM address; repeat for each class")
+    args = parser.parse_args()
+    try:
+        macho = MachO(load_executable(args.binary, None))
+        for expected_name, address in args.classes:
+            lines = inspect_class(macho, address)
+            actual = lines[0].split(" ", 1)[1].split(" @", 1)[0]
+            if actual != expected_name:
+                raise InspectError(
+                    f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
+                )
+            print("\\n".join(lines))
+            print()
+    except (InspectError, OSError, zipfile.BadZipFile) as exc:
+        print(f"READ-ONLY OBJC INSPECTION: FAIL — {exc}", file=sys.stderr)
+        return 1
+    print("READ-ONLY OBJC INSPECTION: COMPLETE (no IPA bytes modified)")
+    print("Relative method-list selector resolution should be cross-checked before using any IMP as a hook.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
