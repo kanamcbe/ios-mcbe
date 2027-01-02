@@ -10,6 +10,10 @@ import UIKit
 public final class BeModOverlayView: UIView {
     public var onAction: ((BeModOverlayAction) -> Void)?
 
+    /// Weak back-reference used by the installer to clear its host association
+    /// even if another component detached this view before uninstalling it.
+    weak var installedHostView: UIView?
+
     private var model = BeModOverlayModel()
     private var scale: BeModMenuScale
     private var settings: BeModSettings
