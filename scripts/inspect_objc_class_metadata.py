@@ -167,6 +167,33 @@ def describe_methods(macho: MachO, list_address: int, label: str) -> list[str]:
     return lines
 
 
+
+def find_method(macho: MachO, list_address: int, selector: str) -> tuple[str, int]:
+    """Return the encoded type string and IMP for an exact selector."""
+    if not list_address:
+        raise InspectError("class has no instance method list")
+    flags, count = struct.unpack("<II", macho.read(list_address, 8))
+    relative = bool(flags & 0x80000000)
+    direct_selectors = bool(flags & 0x40000000)
+    stride = flags & 0x0000FFFF
+    if stride < (12 if relative else 24) or stride > 256 or count > 10000:
+        raise InspectError("invalid method-list header")
+    for index in range(count):
+        entry = list_address + 8 + index * stride
+        if relative:
+            name_target = entry + macho.i32(entry)
+            types_target = entry + 4 + macho.i32(entry + 4)
+            imp = entry + 8 + macho.i32(entry + 8)
+            if not direct_selectors:
+                name_target = pointer(macho.u64(name_target))
+        else:
+            name_target = pointer(macho.u64(entry))
+            types_target = pointer(macho.u64(entry + 8))
+            imp = pointer(macho.u64(entry + 16))
+        if macho.cstring(name_target) == selector:
+            return macho.cstring(types_target), imp
+    raise InspectError(f"required selector not found: {selector}")
+
 def describe_ivars(macho: MachO, list_address: int) -> list[str]:
     if not list_address:
         return ["  ivars: none"]
@@ -285,6 +312,8 @@ def parse_class_arg(value: str) -> tuple[str, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, help="Minecraft IPA or extracted minecraftpe executable")
+    parser.add_argument("--require-method", action="append", default=[], metavar="SELECTOR=TYPE",
+                        help="require an instance selector with exact Objective-C type encoding; repeatable")
     parser.add_argument("--class", dest="classes", action="append", type=parse_class_arg,
                         required=True, metavar="NAME=0xADDRESS",
                         help="known Objective-C class VM address; repeat for each class")
@@ -298,6 +327,19 @@ def main() -> int:
                 raise InspectError(
                     f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
                 )
+            _, ro, _, _ = resolve_class_ro(macho, macho.u64(pointer(address) + 32))
+            method_list = pointer(struct.unpack_from("<Q", ro, 32)[0])
+            for requirement in args.require_method:
+                if "=" not in requirement:
+                    raise InspectError("--require-method requires SELECTOR=TYPE")
+                selector, expected_types = requirement.split("=", 1)
+                actual_types, imp = find_method(macho, method_list, selector)
+                if actual_types != expected_types:
+                    raise InspectError(
+                        f"{expected_name} {selector}: type encoding {actual_types!r}, "
+                        f"expected {expected_types!r}"
+                    )
+                print(f"  REQUIRED METHOD OK: {selector} types={actual_types} IMP=0x{imp:x}")
             print("\n".join(lines))
             print()
     except (InspectError, OSError, zipfile.BadZipFile) as exc:
