@@ -14,6 +14,7 @@ SPEC.loader.exec_module(INSPECTOR)
 class MemoryImage:
     def __init__(self):
         self.memory = {}
+        self.chained_pointers = {}
 
     def put(self, address, data):
         for index, byte in enumerate(data):
@@ -26,7 +27,7 @@ class MemoryImage:
             raise INSPECTOR.InspectError(f"unmapped test address 0x{address:x}") from exc
 
     def pointer_at(self, address):
-        return self.u64(address)
+        return self.chained_pointers.get(address, self.u64(address))
 
     def i32(self, address):
         return struct.unpack("<i", self.read(address, 4))[0]
@@ -96,6 +97,21 @@ class RelativeMethodListTests(unittest.TestCase):
         image.put(ro_address, bytes(72))
         image.put(ro_address + 24, struct.pack("<Q", name_address))
         image.put(name_address, b"minecraftpeViewControllerBase\0")
+        self.assertEqual(
+            INSPECTOR.find_class_addresses(image, "minecraftpeViewControllerBase"),
+            [class_address],
+        )
+
+    def test_discovers_class_through_chained_classlist_pointer(self):
+        image = MemoryImage()
+        image.sections = [INSPECTOR.Section("__DATA_CONST", "__objc_classlist", 0x9000, 8)]
+        class_address, ro_address, name_address = 0x1000, 0x3000, 0x4000
+        image.put(0x9000, struct.pack("<Q", 0xDEADBEEF))
+        image.chained_pointers[0x9000] = class_address
+        image.put(class_address + 32, struct.pack("<Q", ro_address))
+        image.put(ro_address, bytes(72))
+        image.put(ro_address + 24, struct.pack("<Q", name_address))
+        image.put(name_address, b"minecraftpeViewControllerBase\\0")
         self.assertEqual(
             INSPECTOR.find_class_addresses(image, "minecraftpeViewControllerBase"),
             [class_address],
