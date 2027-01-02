@@ -33,6 +33,15 @@ final class BootstrapTests: XCTestCase {
         }
     }
 
+    func testRuntimeClientReportsSnapshotAdapterNotReady() {
+        XCTAssertThrowsError(try BeModHostBridgeClient.gameSnapshot()) { error in
+            XCTAssertEqual(
+                error as? BeModHostBridgeClientError,
+                .adapterNotReady
+            )
+        }
+    }
+
     func testBootstrapInitializesAndIsIdempotent() {
         XCTAssertEqual(BeModInitialize(), 1)
         XCTAssertEqual(BeModGetStatus(), 1)
