@@ -83,6 +83,7 @@ public enum BeModScriptModuleState: Equatable {
 public final class BeModScriptModule {
     public let manifest: BeModScriptManifest
     public private(set) var state: BeModScriptModuleState = .discovered
+    public private(set) var isEnabled = false
 
     private let context: JSContext
     private var handlers: [String: [JSValue]] = [:]
@@ -153,11 +154,20 @@ public final class BeModScriptModule {
         state = .loaded
     }
 
+    public func enable() {
+        guard state == .loaded else { return }
+        isEnabled = true
+    }
+
+    public func disable() {
+        isEnabled = false
+    }
+
     /// Called by the Minecraft adapter on the hook's documented thread.
     /// Only hooks declared by this module are ever dispatched to it.
     @discardableResult
     public func dispatch(hook: String, payload: [String: Any]) -> [Any] {
-        guard state == .loaded, manifest.hooks.contains(hook),
+        guard state == .loaded, isEnabled, manifest.hooks.contains(hook),
               let callbacks = handlers[hook] else { return [] }
         let value = JSValue(object: payload, in: context)
         return callbacks.map { callback in
