@@ -290,3 +290,18 @@ the explicit host-view attachment API has been called in the Minecraft process.
 Automatic Minecraft UIView discovery, lifecycle hookup, runtime callback,
 IPA modification, signing, installation, and in-game behaviour remain
 unverified.
+
+
+## 2027-01-02 — Idempotent overlay attachment
+
+A source review found that repeated calls to the explicit installer would
+previously add multiple overlay instances to the same host view. The installer
+now associates one overlay with each host UIView using Objective-C associated
+objects. Repeated installation returns and re-fronts the existing instance;
+uninstallation clears the association only when it refers to the overlay being
+removed. If an associated overlay was externally detached, a subsequent
+install reattaches that same instance rather than creating a duplicate.
+
+This is a defensive improvement to the explicit attachment seam. It does not
+identify the correct Minecraft UIView, establish a UIKit lifecycle callback,
+or make attachment automatic. The change is awaiting CI compilation and tests.
