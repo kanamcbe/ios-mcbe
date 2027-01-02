@@ -1,7 +1,7 @@
 # Direct Minecraft integration status
 
-Date: 2027-01-01
-Branch: `work/initial-foundation`
+Date: 2027-01-02
+Branch: `work/overlay-layout-hardening`
 
 ## Goal
 
@@ -237,3 +237,25 @@ Before implementing automatic attachment, establish from the exact Minecraft
 
 Until these are proven, the explicit installer must remain caller-driven and
 must not be described as an in-game integration.
+
+
+## 2027-01-02 — Bootstrap now links the UIKit overlay integration API
+
+After the successful Run #57 validation and structural inspection of its ARM64
+Bootstrap framework, the package graph was updated so the dynamic
+`BeModBootstrap` target depends on `BeModCore`. This makes the UIKit overlay
+implementation part of the bootstrap target's link graph instead of leaving it
+as an unrelated SwiftPM library product.
+
+The bootstrap module now exposes `BeModHostIntegration.installOverlay(in:scale:settingsStore:)`
+and `uninstallOverlay(_:)` on UIKit platforms. These are explicit main-actor
+entry points for a host integration that has already obtained the correct live
+Minecraft-owned UIView. `BeModOverlayInstaller.install` also accepts an
+injected `BeModSettingsStore`, so the host can select its authorized
+UserDefaults domain/key rather than being forced to use the default store.
+
+This change does **not** discover Minecraft's UIView, install a controller
+lifecycle hook, or call the API automatically. The runtime attachment gate
+remains open. The updated package and framework must pass a new iOS build before
+the resulting artifact can be considered verified. The earlier Run #57
+artifact does not contain these new changes.
