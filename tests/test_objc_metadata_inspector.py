@@ -53,8 +53,8 @@ class RelativeMethodListTests(unittest.TestCase):
         image.put(entry, struct.pack("<iii", 0x1100 - entry,
                                      0x1120 - (entry + 4),
                                      0x2000 - (entry + 8)))
-        image.put(0x1100, b"viewDidLoad\0")
-        image.put(0x1120, b"v16@0:8\0")
+        image.put(0x1100, b"viewDidLoad\\0")
+        image.put(0x1120, b"v16@0:8\\0")
         lines = INSPECTOR.describe_methods(image, base, "instance methods")
         self.assertIn("viewDidLoad", lines[1])
         self.assertIn("IMP=0x2000", lines[1])
@@ -69,8 +69,8 @@ class RelativeMethodListTests(unittest.TestCase):
                                      0x3120 - (entry + 4),
                                      0x4000 - (entry + 8)))
         image.put(0x3100, struct.pack("<Q", 0x3200))
-        image.put(0x3200, b"loadView\0")
-        image.put(0x3120, b"v16@0:8\0")
+        image.put(0x3200, b"loadView\\0")
+        image.put(0x3120, b"v16@0:8\\0")
         lines = INSPECTOR.describe_methods(image, base, "instance methods")
         self.assertIn("loadView", lines[1])
         self.assertIn("IMP=0x4000", lines[1])
@@ -81,8 +81,8 @@ class RelativeMethodListTests(unittest.TestCase):
         image.put(base, struct.pack("<II", 32, 1))
         image.put(base + 8, struct.pack("<QQQII", 0x5100, 0x5200, 0x5300, 3, 8))
         image.put(0x5100, struct.pack("<i", 0xB0))
-        image.put(0x5200, b"_pointerView\0")
-        image.put(0x5300, b'@"UIView"\0')
+        image.put(0x5200, b"_pointerView\\0")
+        image.put(0x5300, b'@"UIView"\\0')
         lines = INSPECTOR.describe_ivars(image, base)
         self.assertIn("_pointerView", lines[1])
         self.assertIn("offset=176", lines[1])
