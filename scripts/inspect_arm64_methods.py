@@ -9,48 +9,20 @@ from __future__ import annotations
 import argparse, struct, sys, zipfile
 from pathlib import Path
 
+# Share the validated chained-fixup-aware Objective-C pointer reader.
+import inspect_objc_class_metadata as objc
+
 MASK = 0x0000FFFFFFFFFFFF
 MH_MAGIC_64 = 0xFEEDFACF
 LC_SEGMENT_64 = 0x19
 
-class Error(Exception): pass
+class Error(objc.InspectError):
+    pass
 
-class MachO:
-    def __init__(self, data):
-        self.data = data
-        if len(data) < 32: raise Error("truncated Mach-O")
-        magic, cpu = struct.unpack_from("<Ii", data, 0)
-        if magic != MH_MAGIC_64 or cpu != 0x0100000C:
-            raise Error("expected little-endian ARM64 Mach-O")
-        ncmds, sizeofcmds = struct.unpack_from("<II", data, 16)
-        end, pos = 32 + sizeofcmds, 32
-        if end > len(data): raise Error("load commands exceed file")
-        self.segments = []
-        for _ in range(ncmds):
-            cmd, size = struct.unpack_from("<II", data, pos)
-            if size < 8 or pos + size > end: raise Error("invalid load command")
-            if cmd == LC_SEGMENT_64:
-                f = struct.unpack_from("<II16sQQQQiiII", data, pos)
-                name = f[2].split(b"\0",1)[0].decode("ascii","replace")
-                vm, vs, off, fs = f[3:7]
-                self.segments.append((name, vm, vs, off, fs))
-            pos += size
-        if pos != end: raise Error("load-command size mismatch")
 
-    def offset(self, vm, size=1):
-        for name, base, vmsize, off, filesize in self.segments:
-            d = vm-base
-            if 0 <= d and d+size <= filesize: return off+d
-        raise Error("VM address not file-backed: 0x%x" % vm)
+class MachO(objc.MachO):
+    """ARM64 executable reader with chained-fixup-aware pointer resolution."""
 
-    def read(self, vm, size):
-        o=self.offset(vm,size); return self.data[o:o+size]
-    def u64(self, vm): return struct.unpack("<Q",self.read(vm,8))[0]
-    def i32(self, vm): return struct.unpack("<i",self.read(vm,4))[0]
-    def string(self, vm):
-        o=self.offset(vm); e=self.data.find(b"\0",o,min(len(self.data),o+4096))
-        if e<0: return "<unterminated>"
-        return self.data[o:e].decode("utf-8","replace")
 
 def sx(v,bits):
     return (v ^ (1 << (bits-1))) - (1 << (bits-1))
@@ -120,22 +92,22 @@ def class_ro(m, cls):
     A +24 compatibility candidate is also checked for older layouts. Each
     candidate is validated by resolving its class name and method-list header.
     """
-    data=m.u64(cls+32)&MASK&~7
+    data=m.pointer_at(cls+32)&MASK&~7
     candidates=[("direct",data)]
     for offset in (8,24):
         try:
-            candidates.append(("rw+%d"%offset,m.u64(data+offset)&MASK&~7))
+            candidates.append(("rw+%d"%offset,m.pointer_at(data+offset)&MASK&~7))
         except Error:
             pass
     failures=[]
     for kind,ro in candidates:
         try:
             m.read(ro,72)
-            name=m.u64(ro+24)&MASK
+            name=m.pointer_at(ro+24)&MASK
             value=m.string(name)
             if not value or value=="<unterminated>" or value.startswith("<"):
                 raise Error("class name is not a valid file-backed string")
-            methods=m.u64(ro+32)&MASK
+            methods=m.pointer_at(ro+32)&MASK
             if methods:
                 flags,count=struct.unpack("<II",m.read(methods,8))
                 relative=bool(flags&0x80000000)
@@ -149,7 +121,7 @@ def class_ro(m, cls):
 
 def methods(m, cls, expected=None):
     cls &= MASK
-    isa=m.u64(cls)&MASK
+    isa=m.pointer_at(cls)&MASK
     ro,name,ml,layout=class_ro(m,cls)
     if expected and expected!="*" and name!=expected:
         raise Error("class address 0x%x resolved to %r, expected %r"%(cls,name,expected))
@@ -165,10 +137,10 @@ def methods(m, cls, expected=None):
         if rel:
             sn=e+m.i32(e); ty=e+4+m.i32(e+4); imp=e+8+m.i32(e+8)
             if not direct:
-                try: sn=m.u64(sn)&MASK
+                try: sn=m.pointer_at(sn)&MASK
                 except Error: sn=0
         else:
-            sn=m.u64(e)&MASK; ty=m.u64(e+8)&MASK; imp=m.u64(e+16)&MASK
+            sn=m.pointer_at(e)&MASK; ty=m.pointer_at(e+8)&MASK; imp=m.pointer_at(e+16)&MASK
         selector=m.string(sn) if sn else "?"
         if selector=="<unterminated>" or selector=="?":
             raise Error("unresolved selector at method entry %d (0x%x)"%(i,e))
