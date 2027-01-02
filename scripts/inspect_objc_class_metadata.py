@@ -192,7 +192,7 @@ def describe_ivars(macho: MachO, list_address: int) -> list[str]:
 def resolve_class_ro(macho: MachO, data_bits: int) -> tuple[int, bytes, str, str]:
     """Resolve class_t.data as direct class_ro_t or realized class_rw_t.
 
-    For the 64-bit objc4 class_rw_t layout, the class_ro_t pointer is at +24.
+    For current 64-bit objc4 class_rw_t layouts, the ro pointer is at +8; +24 is probed for older variants.
     Validate the candidate's name string and method-list header before using it.
     """
     data_address = objc_data_pointer(data_bits)
