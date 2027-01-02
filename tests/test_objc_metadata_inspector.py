@@ -57,7 +57,7 @@ class RelativeMethodListTests(unittest.TestCase):
         class_address, rw_address, ro_address = 0x1000, 0x2000, 0x3000
         name_address, methods_address = 0x4000, 0x5000
         image.put(class_address + 32, struct.pack("<Q", rw_address | 7))
-        image.put(rw_address + 24, struct.pack("<Q", ro_address))
+        image.put(rw_address + 8, struct.pack("<Q", ro_address))
         image.put(ro_address, bytes(72))
         image.put(ro_address + 24, struct.pack("<Q", name_address))
         image.put(ro_address + 32, struct.pack("<Q", methods_address))
@@ -68,7 +68,7 @@ class RelativeMethodListTests(unittest.TestCase):
         )
         self.assertEqual(resolved, ro_address)
         self.assertEqual(name, "minecraftpeViewControllerBase")
-        self.assertEqual(layout, "rw")
+        self.assertEqual(layout, "rw+8")
 
     def test_decodes_direct_relative_selector_and_imp(self):
         image = MemoryImage()
