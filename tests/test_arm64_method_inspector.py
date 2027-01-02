@@ -30,7 +30,9 @@ class MemoryImage:
         return struct.unpack("<Q", self.read(address, 8))[0]
 
     def pointer_at(self, address):
-        return self.pointer_overrides.get(address, self.u64(address))
+        if address in self.pointer_overrides:
+            return self.pointer_overrides[address]
+        return self.u64(address)
 
     def i32(self, address):
         return struct.unpack("<i", self.read(address, 4))[0]
@@ -81,8 +83,6 @@ class ClassLayoutTests(unittest.TestCase):
 
     def test_class_ro_uses_resolved_chained_pointer(self):
         image = self.make_class(False)
-        # The raw slot is deliberately invalid. Only the chained-fixup resolver
-        # returns the valid class_ro address, matching the real Mach-O path.
         image.put(0x1020, struct.pack("<Q", 0xDEAD0000))
         image.pointer_overrides[0x1020] = 0x3007
         ro, name, methods, layout = INSPECTOR.class_ro(image, 0x1000)
