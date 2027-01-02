@@ -35,7 +35,7 @@ final class BootstrapTests: XCTestCase {
         XCTAssertEqual(info.abi_major, UInt16(BEMOD_HOST_BRIDGE_ABI_MAJOR))
         XCTAssertEqual(info.platform, 1)
         XCTAssertEqual(info.architecture, 1)
-        XCTAssertNotEqual(info.capabilities & BEMOD_CAP_GAME_SNAPSHOT, UInt64(0))
+        XCTAssertNotEqual(info.capabilities & UInt64(BEMOD_CAP_GAME_SNAPSHOT), UInt64(0))
     }
 
     func testMockHostBridgeProvidesValidatedGameSnapshot() {
