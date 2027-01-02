@@ -22,6 +22,7 @@ public enum BeModOverlayInstaller {
             hostView,
             &overlayAssociationKey
         ) as? BeModOverlayView {
+            existing.installedHostView = hostView
             if existing.superview !== hostView {
                 existing.removeFromSuperview()
                 existing.frame = hostView.bounds
@@ -39,6 +40,7 @@ public enum BeModOverlayInstaller {
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.backgroundColor = .clear
         hostView.addSubview(overlay)
+        overlay.installedHostView = hostView
         hostView.bringSubviewToFront(overlay)
         objc_setAssociatedObject(
             hostView,
@@ -50,7 +52,7 @@ public enum BeModOverlayInstaller {
     }
 
     public static func uninstall(_ overlay: BeModOverlayView) {
-        if let hostView = overlay.superview,
+        if let hostView = overlay.installedHostView ?? overlay.superview,
            let associated = objc_getAssociatedObject(
                hostView,
                &overlayAssociationKey
@@ -63,6 +65,7 @@ public enum BeModOverlayInstaller {
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC
             )
         }
+        overlay.installedHostView = nil
         overlay.removeFromSuperview()
     }
 }
