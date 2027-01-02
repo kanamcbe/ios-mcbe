@@ -138,7 +138,7 @@ class MachO:
             if pointer_format != DYLD_CHAINED_PTR_64:
                 raise InspectError(f"unsupported chained pointer format {pointer_format}")
             seg = self.segments[seg_index]
-            if segment_offset != seg.vmaddr - self.segments[0].vmaddr:
+            if segment_offset != seg.vmaddr - min(item.vmaddr for item in self.segments):
                 raise InspectError("chained segment offset does not match Mach-O segment")
             page_starts = struct.unpack_from(f"<{page_count}H", self.data, info + 22) if page_count else ()
             overflow_base = info + 22 + page_count * 2
@@ -183,7 +183,9 @@ class MachO:
                         raise InspectError("chained pointer walk exceeded page limit")
 
     def pointer_at(self, vmaddr: int) -> int:
-        return self.chained_pointers.get(vmaddr, self.u64(vmaddr))
+        if vmaddr in self.chained_pointers:
+            return self.chained_pointers[vmaddr]
+        return self.u64(vmaddr)
 
     def offset(self, vmaddr: int, size: int = 1) -> int:
         for seg in self.segments:
@@ -351,11 +353,11 @@ def resolve_class_ro(macho: MachO, data_bits: int) -> tuple[int, bytes, str, str
     for layout, ro_address in candidates:
         try:
             ro = macho.read(ro_address, 72)
-            name_address = pointer(struct.unpack_from("<Q", ro, 24)[0])
+            name_address = pointer(macho.pointer_at(ro_address + 24))
             name = macho.cstring(name_address)
             if not name or name.startswith("<"):
                 raise InspectError("class name is not a valid file-backed string")
-            methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
+            methods_address = pointer(macho.pointer_at(ro_address + 32))
             if methods_address:
                 flags, count = struct.unpack("<II", macho.read(methods_address, 8))
                 relative = bool(flags & 0x80000000)
@@ -402,8 +404,8 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
         superclass = pointer(macho.pointer_at(class_address + 8))
         data_bits = macho.u64(class_address + 32)
         ro_address, ro, name, layout = resolve_class_ro(macho, data_bits)
-        methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
-        ivars_address = pointer(struct.unpack_from("<Q", ro, 48)[0])
+        methods_address = pointer(macho.pointer_at(ro_address + 32))
+        ivars_address = pointer(macho.pointer_at(ro_address + 48))
     except (InspectError, struct.error) as exc:
         raise InspectError(f"class at 0x{class_address:x}: {exc}") from exc
 
@@ -418,7 +420,7 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
         try:
             meta_ro_address = pointer(macho.pointer_at(isa + 32))
             meta_ro = macho.read(meta_ro_address, 72)
-            class_methods = pointer(struct.unpack_from("<Q", meta_ro, 32)[0])
+            class_methods = pointer(macho.pointer_at(meta_ro_address + 32))
             lines.extend(indent + x for x in describe_methods(macho, class_methods, "class methods"))
         except (InspectError, struct.error) as exc:
             lines.append(f"{indent}  class methods: unresolved ({exc})")
