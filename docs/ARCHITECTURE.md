@@ -23,7 +23,7 @@ The leading hypothesis is a Minecraft-bundled integration host: Minecraft must e
 
 An embedded interpreted runtime (for example WASM) may be safer for user-supplied modules than downloading native dylibs, but it still needs the Minecraft-side bridge and a deliberately limited host API. Native modules remain unproven and must not be treated as loadable merely because their package is recognized.
 
-See [iOS Native MOD Feasibility Research](IOS_NATIVE_MOD_FEASIBILITY.md) for the full assessment, constraints, open questions and proof plan. See [Minecraft-embedded BeMod entry point plan](EMBEDDED_HOST_ENTRY_PLAN.md) for the concrete entry-point architecture and proof gates.
+See [iOS Native MOD Feasibility Research](IOS_NATIVE_MOD_FEASIBILITY.md) for the full assessment, constraints, open questions and proof plan. See [Minecraft-embedded BeMod entry point plan](EMBEDDED_HOST_ENTRY_PLAN.md) for the concrete entry-point architecture and proof gates. See [Script MOD format](SCRIPT_MODS.md) for the current file-based executable module format.
 
 ## Non-negotiable platform constraints
 
@@ -81,11 +81,12 @@ Acceptance: modified test app launches and invokes the host. This is not yet MOD
 Acceptance: repeatable in-game callback on the target Minecraft version.
 
 ### M4 — First runtime and ModMenu
-- Compare embedded interpreted/WASM runtime with a statically bundled native approach.
-- Implement one toy module with load, enable, disable, settings and error reporting.
+- First file-based interpreted runtime: JavaScriptCore (`manifest.json` + `main.js` in each MOD folder).
+- Implement module discovery, declared-hook registration, event dispatch, explicit enable/disable and error reporting.
+- Connect the runtime to verified Minecraft host hooks; hook names alone are not proof of a working game API.
 - Connect ModMenu to actual host state.
 
-Acceptance: ModMenu state matches runtime state and lifecycle tests pass.
+Acceptance: executable file MODs load from the host's Mods directory, callbacks run only when enabled, and ModMenu reflects actual runtime state. The current JavaScriptCore runtime is a committed first step but is not yet connected to Minecraft's live hooks.
 
 ### M5 — Real MODs
 - Debug overlay only after player/world APIs are verified.
