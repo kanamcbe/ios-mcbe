@@ -65,9 +65,9 @@ static void bemod_install_controller_hook(void) {
                          "[BeMod] viewDidLayoutSubviews missing; hook refused");
         return;
     }
-    IMP previous = class_replaceMethod(target, selector, (IMP)bemod_view_did_layout,
-                                       method_getTypeEncoding(method));
-    if (!previous) previous = method_getImplementation(method);
+    IMP previous = method_getImplementation(method);
+    class_replaceMethod(target, selector, (IMP)bemod_view_did_layout,
+                        method_getTypeEncoding(method));
     bemod_original_layout = (ViewDidLayoutSubviewsIMP)previous;
     __atomic_store_n(&bemod_hook_installed, 1, __ATOMIC_RELEASE);
     os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_DEFAULT,
