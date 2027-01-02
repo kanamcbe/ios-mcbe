@@ -32,10 +32,10 @@ final class BootstrapTests: XCTestCase {
             BeModHostBridgeQueryHostInfoV1(bridge, &info),
             Int32(BEMOD_BRIDGE_OK)
         )
-        XCTAssertEqual(info.abi_major, BEMOD_HOST_BRIDGE_ABI_MAJOR)
+        XCTAssertEqual(info.abi_major, UInt16(BEMOD_HOST_BRIDGE_ABI_MAJOR))
         XCTAssertEqual(info.platform, 1)
         XCTAssertEqual(info.architecture, 1)
-        XCTAssertNotEqual(info.capabilities & BEMOD_CAP_GAME_SNAPSHOT, 0)
+        XCTAssertNotEqual(info.capabilities & BEMOD_CAP_GAME_SNAPSHOT, UInt64(0))
     }
 
     func testMockHostBridgeProvidesValidatedGameSnapshot() {
@@ -48,7 +48,7 @@ final class BootstrapTests: XCTestCase {
             ),
             Int32(BEMOD_BRIDGE_OK)
         )
-        XCTAssertEqual(snapshot.phase, BEMOD_GAME_PHASE_IN_WORLD)
+        XCTAssertEqual(snapshot.phase, UInt32(BEMOD_GAME_PHASE_IN_WORLD))
         XCTAssertEqual(snapshot.monotonic_time_ns, 123456789)
     }
 
