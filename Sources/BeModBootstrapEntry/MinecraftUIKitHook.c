@@ -77,9 +77,13 @@ static bool bemod_install_controller_hook(void) {
         return true;
     }
 
+    /*
+     * Publish the original IMP before replacing the method. Once the runtime
+     * exposes the replacement, another thread may enter it immediately.
+     */
+    bemod_original_view_did_load = (ViewDidLoadIMP)previous;
     class_replaceMethod(target, selector, (IMP)bemod_view_did_load,
                         method_getTypeEncoding(method));
-    bemod_original_view_did_load = (ViewDidLoadIMP)previous;
     __atomic_store_n(&bemod_hook_installed, 1, __ATOMIC_RELEASE);
     os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_DEFAULT,
                      "[BeMod] Minecraft viewDidLoad entry hook installed (1.26.71)");
