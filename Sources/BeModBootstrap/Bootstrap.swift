@@ -40,3 +40,32 @@ public func BeModGetStatus() -> Int32 {
     defer { BeModBootstrapState.lock.unlock() }
     return BeModBootstrapState.initialized ? 1 : 0
 }
+
+
+#if canImport(UIKit)
+import UIKit
+import BeModCore
+
+/// Explicit UIKit attachment API for a host integration that has already
+/// obtained Minecraft's live UIView on the main thread.
+/// This does not discover the view or install lifecycle hooks automatically.
+@MainActor
+public enum BeModHostIntegration {
+    @discardableResult
+    public static func installOverlay(
+        in minecraftHostView: UIView,
+        scale: BeModMenuScale? = nil,
+        settingsStore: BeModSettingsStore = BeModSettingsStore()
+    ) -> BeModOverlayView {
+        BeModOverlayInstaller.install(
+            in: minecraftHostView,
+            scale: scale,
+            settingsStore: settingsStore
+        )
+    }
+
+    public static func uninstallOverlay(_ overlay: BeModOverlayView) {
+        BeModOverlayInstaller.uninstall(overlay)
+    }
+}
+#endif
