@@ -49,7 +49,7 @@ static void bemod_view_did_layout(id self, SEL selector) {
 }
 
 static bool bemod_install_controller_hook(void) {
-    if (__atomic_load_n(&bemod_hook_installed, __ATOMIC_ACQUIRE)) return;
+    if (__atomic_load_n(&bemod_hook_installed, __ATOMIC_ACQUIRE)) return true;
     Class target = objc_getClass("minecraftpeViewController");
     Class base = objc_getClass("UIViewController");
     SEL selector = sel_registerName("viewDidLayoutSubviews");
