@@ -458,3 +458,50 @@ targets `initView`, `releaseView`, `viewDidLoad`, and
 whether the resulting instruction evidence identifies the actual game view.
 No hook target or view identity is inferred from method names or ivar types
 alone.
+
+## 2027-01-02 — First automatic UIKit attachment path (source added; build pending)
+
+Added a version-pinned UIKit lifecycle attachment attempt for the inspected
+Minecraft 1.26.71 class metadata:
+
+- BeModBootstrapEntry/MinecraftUIKitHook.c looks up
+  minecraftpeViewController at runtime and refuses installation unless
+  it is a UIViewController subclass.
+- It installs a subclass-local viewDidLayoutSubviews implementation,
+  preserving and calling the previous implementation before reading the
+  controller's view property.
+- The view pointer is passed to the exported Swift bridge, which attaches the
+  existing BeMod overlay on the main actor. The installer remains idempotent.
+- The C image constructor schedules hook installation on the main queue.
+- The framework build script now requires both new C/Swift bridge symbols.
+
+This is the first concrete automatic attachment implementation in the
+repository, rather than an explicit-only installer API. It is NOT yet
+validated: no CI compile, framework artifact inspection, patched IPA,
+signature, SideStore install, or in-game launch has succeeded for this change.
+The selected controller class and callback are based on Objective-C metadata;
+the runtime subclass check and method-preservation path are fail-closed, but
+the actual controller view may still be a wrapper rather than the final render
+surface. A successful hook install log and visible in-game overlay are required
+before claiming connection.
+
+The hook currently attaches to UIViewController.view, not the private
+_pointerView ivar. This avoids assuming that _pointerView is the Metal
+render view. If the overlay appears but is obscured or receives no appropriate
+touches, the next step is runtime view-hierarchy evidence, not a guessed
+pointer offset or another blind hook.
+
+### Immediate verification gates
+
+1. Complete the macOS CI build and Swift tests; resolve compiler/linker issues.
+2. Inspect exported symbols and the new framework's Objective-C/runtime
+   dependencies.
+3. Confirm the C constructor and lifecycle hook logs in a signed Minecraft
+   process.
+4. Only after a safe test-copy and signing route is confirmed, patch the
+   executable's load command, embed the framework, re-sign nested code, and
+   install with SideStore.
+5. Confirm Minecraft launches and the overlay actually appears in-game.
+
+The original IPA remains untouched. No IPA patch, signing, installation, or
+runtime success is claimed.
