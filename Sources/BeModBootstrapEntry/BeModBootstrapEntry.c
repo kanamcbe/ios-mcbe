@@ -46,6 +46,26 @@ int32_t BeModBootstrapInitialize(void) {
     return 1;
 }
 
+static volatile int32_t bemod_minecraft_entry_called = 0;
+
+/* First in-process proof seam. Deliberately advertises no game capabilities. */
+void BeModMinecraftEntryV1(void) {
+    if (__atomic_exchange_n(&bemod_minecraft_entry_called, 1, __ATOMIC_ACQ_REL)) {
+        return;
+    }
+    if (!BeModBootstrapInitialize()) {
+#if defined(__APPLE__)
+        os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_ERROR,
+                         "[BeMod] Minecraft entry reached but bootstrap init failed");
+#endif
+        return;
+    }
+#if defined(__APPLE__)
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_DEFAULT,
+                     "[BeMod] MINECRAFT_ENTRY_V1 build=1.26.71");
+#endif
+}
+
 int32_t BeModBootstrapGetStatus(void) {
     if (!BeModBootstrapLinkAnchor()) {
         return BeModBootstrapStatusNotLoaded;
