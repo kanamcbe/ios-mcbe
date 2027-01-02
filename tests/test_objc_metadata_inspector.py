@@ -52,6 +52,24 @@ class RelativeMethodListTests(unittest.TestCase):
         self.assertEqual(INSPECTOR.objc_data_pointer(0xABCD000001234567), 0x1234560)
         self.assertEqual(INSPECTOR.pointer(0xABCD000001234567), 0x1234567)
 
+    def test_resolves_realized_class_rw_to_class_ro(self):
+        image = MemoryImage()
+        class_address, rw_address, ro_address = 0x1000, 0x2000, 0x3000
+        name_address, methods_address = 0x4000, 0x5000
+        image.put(class_address + 32, struct.pack("<Q", rw_address | 7))
+        image.put(rw_address + 24, struct.pack("<Q", ro_address))
+        image.put(ro_address, bytes(72))
+        image.put(ro_address + 24, struct.pack("<Q", name_address))
+        image.put(ro_address + 32, struct.pack("<Q", methods_address))
+        image.put(name_address, b"minecraftpeViewControllerBase\\0")
+        image.put(methods_address, struct.pack("<II", 0x8000000C, 0))
+        resolved, ro, name, layout = INSPECTOR.resolve_class_ro(
+            image, image.u64(class_address + 32)
+        )
+        self.assertEqual(resolved, ro_address)
+        self.assertEqual(name, "minecraftpeViewControllerBase")
+        self.assertEqual(layout, "rw")
+
     def test_decodes_direct_relative_selector_and_imp(self):
         image = MemoryImage()
         base = 0x1000
