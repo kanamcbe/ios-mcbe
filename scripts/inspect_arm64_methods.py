@@ -31,7 +31,7 @@ class MachO:
             if size < 8 or pos + size > end: raise Error("invalid load command")
             if cmd == LC_SEGMENT_64:
                 f = struct.unpack_from("<II16sQQQQiiII", data, pos)
-                name = f[2].split(b"\\0",1)[0].decode("ascii","replace")
+                name = f[2].split(b"\0",1)[0].decode("ascii","replace")
                 vm, vs, off, fs = f[3:7]
                 self.segments.append((name, vm, vs, off, fs))
             pos += size
@@ -48,7 +48,7 @@ class MachO:
     def u64(self, vm): return struct.unpack("<Q",self.read(vm,8))[0]
     def i32(self, vm): return struct.unpack("<i",self.read(vm,4))[0]
     def string(self, vm):
-        o=self.offset(vm); e=self.data.find(b"\\0",o,min(len(self.data),o+4096))
+        o=self.offset(vm); e=self.data.find(b"\0",o,min(len(self.data),o+4096))
         if e<0: return "<unterminated>"
         return self.data[o:e].decode("utf-8","replace")
 
