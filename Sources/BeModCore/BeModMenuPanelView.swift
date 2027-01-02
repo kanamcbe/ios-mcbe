@@ -48,7 +48,6 @@ final class BeModMenuPanelView: UIView {
             contentStack.addArrangedSubview(status)
             contentStack.addArrangedSubview(detail)
         } else {
-            addSwitchRow(title: "Show menu shortcut", keyPath: \.showMenuShortcut)
             addSwitchRow(title: "Reopen last page", keyPath: \.reopenLastPage)
             addChoiceRow(title: "Menu size", values: ["Small", "Medium", "Large"],
                          selected: scaleIndex(settings.menuScale)) { [weak self] index in
@@ -63,7 +62,7 @@ final class BeModMenuPanelView: UIView {
                 self.persist()
             }
             addSwitchRow(title: "Save diagnostic log", keyPath: \.saveDiagnosticLog)
-            let note = makeLabel("These settings affect BeMod's interface and diagnostics only.", size: 11, weight: .regular)
+            let note = makeLabel("The floating Be button stays available so you can always reopen the menu. Other settings affect BeMod's interface and diagnostics only.", size: 11, weight: .regular)
             note.numberOfLines = 0
             note.textColor = .tertiaryLabel
             contentStack.addArrangedSubview(note)
