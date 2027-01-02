@@ -119,10 +119,6 @@ BeModHostBridgeValidateV1(const BeModHostBridgeV1 *bridge) {
     if (bridge->get_host_info == 0 || bridge->write_diagnostic == 0) {
         return BEMOD_BRIDGE_INVALID_ARGUMENT;
     }
-    if ((bridge->get_game_snapshot == 0) !=
-        ((bridge->subscribe_lifecycle == 0) && (bridge->unsubscribe_lifecycle == 0))) {
-        return BEMOD_BRIDGE_INVALID_ARGUMENT;
-    }
     if ((bridge->subscribe_lifecycle == 0) !=
         (bridge->unsubscribe_lifecycle == 0)) {
         return BEMOD_BRIDGE_INVALID_ARGUMENT;
