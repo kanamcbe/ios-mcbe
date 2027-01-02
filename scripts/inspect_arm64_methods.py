@@ -16,12 +16,14 @@ MASK = 0x0000FFFFFFFFFFFF
 MH_MAGIC_64 = 0xFEEDFACF
 LC_SEGMENT_64 = 0x19
 
-class Error(objc.InspectError):
-    pass
+Error = objc.InspectError
 
 
 class MachO(objc.MachO):
     """ARM64 executable reader with chained-fixup-aware pointer resolution."""
+
+    def string(self, vm):
+        return self.cstring(vm)
 
 
 def sx(v,bits):
