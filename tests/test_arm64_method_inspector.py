@@ -45,6 +45,7 @@ class ClassLayoutTests(unittest.TestCase):
     def make_class(self, realized):
         image = MemoryImage()
         cls, rw, ro, name, methods = 0x1000, 0x2000, 0x3000, 0x4000, 0x5000
+        image.put(cls, bytes(40))
         image.put(cls + 32, struct.pack("<Q", (rw if realized else ro) | 7))
         if realized:
             image.put(rw + 8, struct.pack("<Q", ro))
