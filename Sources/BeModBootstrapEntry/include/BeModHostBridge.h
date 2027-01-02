@@ -102,7 +102,7 @@ typedef struct BeModHostBridgeV1 {
         uint32_t level,
         const char *utf8_message
     );
-};
+} BeModHostBridgeV1;
 
 /*
  * Validate the table before use. This checks only ABI shape and required
