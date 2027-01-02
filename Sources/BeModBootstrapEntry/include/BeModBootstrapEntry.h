@@ -27,6 +27,9 @@ int32_t BeModBootstrapGetStatus(void);
 /// Returns the semantic version of this bootstrap build.
 const char *BeModBootstrapGetVersion(void);
 
+/// Schedules version-pinned Minecraft UIKit host-view discovery on the main queue.
+void BeModInstallMinecraftUIKitHook(void);
+
 #ifdef __cplusplus
 }
 #endif
