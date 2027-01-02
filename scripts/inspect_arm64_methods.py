@@ -122,10 +122,11 @@ def class_ro(m, cls):
     """
     data=m.u64(cls+32)&MASK&~7
     candidates=[("direct",data)]
-    try:
-        candidates.append(("rw",m.u64(data+24)&MASK&~7))
-    except Error:
-        pass
+    for offset in (8,24):
+        try:
+            candidates.append(("rw+%d"%offset,m.u64(data+offset)&MASK&~7))
+        except Error:
+            pass
     failures=[]
     for kind,ro in candidates:
         try:
