@@ -14,6 +14,7 @@ SPEC.loader.exec_module(INSPECTOR)
 class MemoryImage:
     def __init__(self):
         self.memory = {}
+        self.pointer_overrides = {}
 
     def put(self, address, data):
         for index, byte in enumerate(data):
@@ -29,7 +30,7 @@ class MemoryImage:
         return struct.unpack("<Q", self.read(address, 8))[0]
 
     def pointer_at(self, address):
-        return self.u64(address)
+        return self.pointer_overrides.get(address, self.u64(address))
 
     def i32(self, address):
         return struct.unpack("<i", self.read(address, 4))[0]
@@ -55,15 +56,15 @@ class ClassLayoutTests(unittest.TestCase):
         image.put(ro, bytes(72))
         image.put(ro + 24, struct.pack("<Q", name))
         image.put(ro + 32, struct.pack("<Q", methods))
-        image.put(name, b"minecraftpeViewControllerBase\0")
+        image.put(name, b"minecraftpeViewControllerBase\\0")
         image.put(methods, struct.pack("<II", 0x8000000C, 1))
         entry = methods + 8
         image.put(entry, struct.pack("<iii", 0x6000 - entry,
                                      0x6100 - (entry + 4),
                                      0x7000 - (entry + 8)))
         image.put(0x6000, struct.pack("<Q", 0x6200))
-        image.put(0x6200, b"viewDidLoad\0")
-        image.put(0x6100, b"v16@0:8\0")
+        image.put(0x6200, b"viewDidLoad\\0")
+        image.put(0x6100, b"v16@0:8\\0")
         return image
 
     def test_resolves_direct_class_ro(self):
@@ -77,6 +78,16 @@ class ClassLayoutTests(unittest.TestCase):
         ro, name, methods, layout = INSPECTOR.class_ro(image, 0x1000)
         self.assertEqual((ro, name, methods, layout),
                          (0x3000, "minecraftpeViewControllerBase", 0x5000, "rw+8"))
+
+    def test_class_ro_uses_resolved_chained_pointer(self):
+        image = self.make_class(False)
+        # The raw slot is deliberately invalid. Only the chained-fixup resolver
+        # returns the valid class_ro address, matching the real Mach-O path.
+        image.put(0x1020, struct.pack("<Q", 0xDEAD0000))
+        image.pointer_overrides[0x1020] = 0x3007
+        ro, name, methods, layout = INSPECTOR.class_ro(image, 0x1000)
+        self.assertEqual((ro, name, methods, layout),
+                         (0x3000, "minecraftpeViewControllerBase", 0x5000, "direct"))
 
     def test_decodes_methods_after_rw_resolution(self):
         image = self.make_class(True)
