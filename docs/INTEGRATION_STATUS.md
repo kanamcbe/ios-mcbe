@@ -321,3 +321,33 @@ but no longer hides the only menu entry point.
 This is a UI reachability fix; it does not change Minecraft view discovery or
 the explicit host attachment boundary. CI validation is pending for this
 source revision.
+
+
+## 2027-01-02 — Read-only Objective-C metadata decoder added
+
+The earlier class-list extraction identified the following class VM addresses
+for this exact IPA, but the prior relative-method-list decoding attempt did
+not produce trustworthy selector names or IMPs:
+
+- `minecraftpeViewControllerImpl`: `0x1000011212e3e0`
+- `minecraftpeViewController`: `0x1000011212e750`
+- `EAGLView`: `0x1000011212e840`
+
+Added `scripts/inspect_objc_class_metadata.py`. It accepts the IPA directly,
+maps VM addresses through ARM64 `LC_SEGMENT_64` file-backed ranges, follows
+class data to `class_ro_t`, and reports instance methods, class methods,
+ivar names/types/offsets, and superclass/metaclass addresses. It handles both
+absolute and relative method-list entries, including direct and indirect
+relative selector references. It only reads the IPA and prints metadata.
+
+Added synthetic tests for direct relative selectors, indirect selector
+references, method IMP decoding, and ivar type/offset decoding. CI now
+compiles both inspection scripts and discovers all Python tests. These tests
+validate the decoder against synthetic structures only; they do not establish
+that the target IPA's pointer fixups or metadata layout are fully supported.
+
+The decoder deliberately requires known class VM addresses rather than
+guessing class-list pointer fixups. Its first target is to resolve the three
+previously identified classes and then inspect the superclass address printed
+for `minecraftpeViewController`. No decoded method or IMP should be used as a
+hook until the output is cross-checked against independent metadata evidence.
