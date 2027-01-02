@@ -116,9 +116,9 @@ def decode(w, pc):
 def class_ro(m, cls):
     """Resolve class_t.data as either class_ro_t or realized class_rw_t.
 
-    In a realized Objective-C class, data may point at class_rw_t; its ro
-    pointer is at +24 on 64-bit objc4 layouts. Validate the candidate by
-    resolving its class name before accepting it.
+    In current 64-bit objc4 layouts, class_rw_t.ro_or_rw_ext is at +8.
+    A +24 compatibility candidate is also checked for older layouts. Each
+    candidate is validated by resolving its class name and method-list header.
     """
     data=m.u64(cls+32)&MASK&~7
     candidates=[("direct",data)]
@@ -194,14 +194,14 @@ def main():
         entries=methods(m,cls,expected)
         for selector,imp in entries:
             if a.only and selector not in a.only: continue
-            print("\\nDISASSEMBLY",selector,"@0x%x"%imp)
+            print("\nDISASSEMBLY",selector,"@0x%x"%imp)
             for i in range(a.instructions):
                 pc=imp+i*4
                 try: w=struct.unpack("<I",m.read(pc,4))[0]
                 except Error as exc:
                     print("  [stop]",exc); break
                 print("  0x%016x: %08x  %s"%(pc,w,decode(w,pc)))
-    print("\\nREAD-ONLY COMPLETE — IPA was not modified.")
+    print("\nREAD-ONLY COMPLETE — IPA was not modified.")
 if __name__=="__main__":
     try: main()
     except (Error,OSError,ValueError,zipfile.BadZipFile) as e:
