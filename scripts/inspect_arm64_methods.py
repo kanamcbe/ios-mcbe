@@ -6,11 +6,18 @@ common AArch64 instructions; unknown words are printed as .word. It is not a
 complete disassembler and must not be used to infer safe hook points.
 """
 from __future__ import annotations
-import argparse, struct, sys, zipfile
+import argparse, importlib.util, struct, sys, zipfile
 from pathlib import Path
 
-# Share the validated chained-fixup-aware Objective-C pointer reader.
-import inspect_objc_class_metadata as objc
+# Share the validated chained-fixup-aware Objective-C pointer reader. Load by
+# sibling path so this also works when imported by unittest from another dir.
+_objc_path = Path(__file__).with_name("inspect_objc_class_metadata.py")
+_objc_spec = importlib.util.spec_from_file_location("_bemod_objc_metadata", _objc_path)
+if _objc_spec is None or _objc_spec.loader is None:
+    raise ImportError("cannot load sibling Objective-C metadata inspector")
+objc = importlib.util.module_from_spec(_objc_spec)
+sys.modules[_objc_spec.name] = objc
+_objc_spec.loader.exec_module(objc)
 
 MASK = 0x0000FFFFFFFFFFFF
 MH_MAGIC_64 = 0xFEEDFACF
