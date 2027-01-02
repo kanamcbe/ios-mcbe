@@ -1,11 +1,13 @@
 import importlib.util
 import struct
+import sys
 import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "inspect_objc_class_metadata.py"
 SPEC = importlib.util.spec_from_file_location("objc_inspector", SCRIPT)
 INSPECTOR = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = INSPECTOR
 SPEC.loader.exec_module(INSPECTOR)
 
 
