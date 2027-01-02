@@ -48,6 +48,10 @@ class RelativeMethodListTests(unittest.TestCase):
     def test_preserves_unaligned_low_address_bits(self):
         self.assertEqual(INSPECTOR.pointer(0xABCD000000001237), 0x1237)
 
+    def test_clears_flags_only_for_objc_class_data_pointer(self):
+        self.assertEqual(INSPECTOR.objc_data_pointer(0xABCD000001234567), 0x1234560)
+        self.assertEqual(INSPECTOR.pointer(0xABCD000001234567), 0x1234567)
+
     def test_decodes_direct_relative_selector_and_imp(self):
         image = MemoryImage()
         base = 0x1000
