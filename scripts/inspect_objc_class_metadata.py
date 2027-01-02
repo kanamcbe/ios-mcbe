@@ -401,7 +401,7 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
     try:
         isa = pointer(macho.pointer_at(class_address))
         superclass = pointer(macho.pointer_at(class_address + 8))
-        data_bits = macho.u64(class_address + 32)
+        data_bits = macho.pointer_at(class_address + 32)
         ro_address, ro, name, layout = resolve_class_ro(macho, data_bits)
         methods_address = pointer(macho.pointer_at(ro_address + 32))
         ivars_address = pointer(macho.pointer_at(ro_address + 48))
@@ -483,7 +483,7 @@ def main() -> int:
                     f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
                 )
             _, ro, _, _ = resolve_class_ro(macho, macho.pointer_at(pointer(address) + 32))
-            method_list = pointer(struct.unpack_from("<Q", ro, 32)[0])
+            method_list = pointer(macho.pointer_at(ro_address + 32))
             for requirement in args.require_method:
                 if "=" not in requirement:
                     raise InspectError("--require-method requires SELECTOR=TYPE")
