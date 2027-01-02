@@ -26,6 +26,15 @@ let package = Package(
             publicHeadersPath: "include"
         ),
         .testTarget(name: "BeModCoreTests", dependencies: ["BeModCore"]),
-        .testTarget(name: "BeModBootstrapTests", dependencies: ["BeModBootstrap"])
+        .target(
+            name: "BeModHostBridgeTestSupport",
+            dependencies: ["BeModBootstrapEntry"],
+            path: "Tests/BeModHostBridgeTestSupport",
+            publicHeadersPath: "include"
+        ),
+        .testTarget(
+            name: "BeModBootstrapTests",
+            dependencies: ["BeModBootstrap", "BeModHostBridgeTestSupport"]
+        )
     ]
 )
