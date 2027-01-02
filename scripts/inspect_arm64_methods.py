@@ -113,16 +113,51 @@ def decode(w, pc):
     if w & 0xFFE0FC00 == 0x2A0003E0: return "mov %s, %s"%(reg(w&31,32),reg((w>>16)&31,32))
     return ".word 0x%08x"%w
 
-def methods(m, cls):
+def class_ro(m, cls):
+    """Resolve class_t.data as either class_ro_t or realized class_rw_t.
+
+    In a realized Objective-C class, data may point at class_rw_t; its ro
+    pointer is at +24 on 64-bit objc4 layouts. Validate the candidate by
+    resolving its class name before accepting it.
+    """
+    data=m.u64(cls+32)&MASK&~7
+    candidates=[("direct",data)]
+    try:
+        candidates.append(("rw",m.u64(data+24)&MASK&~7))
+    except Error:
+        pass
+    failures=[]
+    for kind,ro in candidates:
+        try:
+            m.read(ro,72)
+            name=m.u64(ro+24)&MASK
+            value=m.string(name)
+            if not value or value=="<unterminated>" or value.startswith("<"):
+                raise Error("class name is not a valid file-backed string")
+            methods=m.u64(ro+32)&MASK
+            if methods:
+                flags,count=struct.unpack("<II",m.read(methods,8))
+                relative=bool(flags&0x80000000)
+                stride=flags&0xffff
+                if count>10000 or stride<(12 if relative else 24) or stride>256:
+                    raise Error("implausible method-list header")
+            return ro,value,methods,kind
+        except (Error,struct.error) as exc:
+            failures.append("%s@0x%x: %s"%(kind,ro,exc))
+    raise Error("cannot resolve class_ro_t ("+"; ".join(failures)+")")
+
+def methods(m, cls, expected=None):
     cls &= MASK
     isa=m.u64(cls)&MASK
-    ro=m.u64(cls+32)&MASK&~7
-    name=m.u64(ro+24)&MASK
-    ml=m.u64(ro+32)&MASK
-    print("CLASS",m.string(name),"@0x%x"%cls)
+    ro,name,ml,layout=class_ro(m,cls)
+    if expected and expected!="*" and name!=expected:
+        raise Error("class address 0x%x resolved to %r, expected %r"%(cls,name,expected))
+    print("CLASS",name,"@0x%x"%cls,"layout="+layout,"class_ro=0x%x"%ro)
+    if not ml:
+        raise Error("class has no base method list")
     flags,count=struct.unpack("<II",m.read(ml,8))
     rel=bool(flags&0x80000000); direct=bool(flags&0x40000000); stride=flags&0xffff
-    if count>10000 or stride<(12 if rel else 24): raise Error("invalid method list")
+    if count>10000 or stride<(12 if rel else 24) or stride>256: raise Error("invalid method list")
     out=[]
     for i in range(count):
         e=ml+8+i*stride
@@ -134,6 +169,8 @@ def methods(m, cls):
         else:
             sn=m.u64(e)&MASK; ty=m.u64(e+8)&MASK; imp=m.u64(e+16)&MASK
         selector=m.string(sn) if sn else "?"
+        if selector=="<unterminated>" or selector=="?":
+            raise Error("unresolved selector at method entry %d (0x%x)"%(i,e))
         out.append((selector,imp))
         print("  %-48s IMP=0x%x"%(selector,imp))
     return out
@@ -153,7 +190,7 @@ def main():
     for item in a.classes:
         if "=" not in item: raise Error("--class requires NAME=0xADDRESS")
         expected,raw=item.split("=",1); cls=int(raw,0)
-        entries=methods(m,cls)
+        entries=methods(m,cls,expected)
         for selector,imp in entries:
             if a.only and selector not in a.only: continue
             print("\\nDISASSEMBLY",selector,"@0x%x"%imp)
