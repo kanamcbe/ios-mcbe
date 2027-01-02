@@ -33,6 +33,14 @@ class Segment:
     filesize: int
 
 
+@dataclass(frozen=True)
+class Section:
+    segment: str
+    name: str
+    vmaddr: int
+    size: int
+
+
 class MachO:
     def __init__(self, data: bytes):
         self.data = data
@@ -47,6 +55,7 @@ class MachO:
         if command_end > len(data):
             raise InspectError("load-command area exceeds file")
         self.segments: list[Segment] = []
+        self.sections: list[Section] = []
         pos = 32
         for index in range(ncmds):
             if pos + 8 > command_end:
@@ -60,9 +69,18 @@ class MachO:
                 fields = struct.unpack_from("<II16sQQQQiiII", data, pos)
                 name = fields[2].split(b"\0", 1)[0].decode("ascii", "replace")
                 vmaddr, vmsize, fileoff, filesize = fields[3:7]
+                nsects = fields[9]
                 if fileoff + filesize > len(data):
                     raise InspectError(f"segment {name} exceeds file")
                 self.segments.append(Segment(name, vmaddr, vmsize, fileoff, filesize))
+                section_pos = pos + 72
+                if 72 + nsects * 80 > cmdsize:
+                    raise InspectError(f"section table exceeds segment command for {name}")
+                for section_index in range(nsects):
+                    sec = struct.unpack_from("<16s16sQQIIIIIIII", data, section_pos + section_index * 80)
+                    section_name = sec[0].split(b"\0", 1)[0].decode("ascii", "replace")
+                    section_segment = sec[1].split(b"\0", 1)[0].decode("ascii", "replace")
+                    self.sections.append(Section(section_segment, section_name, sec[2], sec[3]))
             pos += cmdsize
         if pos != command_end:
             raise InspectError("load-command byte count mismatch")
@@ -250,6 +268,30 @@ def resolve_class_ro(macho: MachO, data_bits: int) -> tuple[int, bytes, str, str
     raise InspectError("cannot resolve class_ro_t (" + "; ".join(failures) + ")")
 
 
+def find_class_addresses(macho: MachO, expected_name: str) -> list[int]:
+    """Find class_t addresses through Objective-C class-list sections."""
+    found = []
+    seen = set()
+    for section in macho.sections:
+        if section.name not in ("__objc_classlist", "__objc_nlclslist"):
+            continue
+        if section.size % 8:
+            raise InspectError(f"{section.segment},{section.name}: size is not pointer-aligned")
+        for offset in range(0, section.size, 8):
+            class_address = pointer(macho.u64(section.vmaddr + offset))
+            if not class_address or class_address in seen:
+                continue
+            seen.add(class_address)
+            try:
+                data_bits = macho.u64(class_address + 32)
+                _, _, actual_name, _ = resolve_class_ro(macho, data_bits)
+            except (InspectError, struct.error):
+                continue
+            if actual_name == expected_name:
+                found.append(class_address)
+    return found
+
+
 def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]:
     # User-supplied class addresses may retain arm64e/PAC high bits from a
     # previous pointer dump. Normalize them to the 48-bit Mach-O VM address.
@@ -315,12 +357,24 @@ def main() -> int:
     parser.add_argument("--require-method", action="append", default=[], metavar="SELECTOR=TYPE",
                         help="require an instance selector with exact Objective-C type encoding; repeatable")
     parser.add_argument("--class", dest="classes", action="append", type=parse_class_arg,
-                        required=True, metavar="NAME=0xADDRESS",
+                        default=[], metavar="NAME=0xADDRESS",
                         help="known Objective-C class VM address; repeat for each class")
+    parser.add_argument("--find-class", dest="find_classes", action="append", default=[],
+                        metavar="NAME", help="discover a class by name via __objc_classlist")
     args = parser.parse_args()
     try:
         macho = MachO(load_executable(args.binary, None))
-        for expected_name, address in args.classes:
+        requested_classes = list(args.classes)
+        for class_name in args.find_classes:
+            addresses = find_class_addresses(macho, class_name)
+            if len(addresses) != 1:
+                raise InspectError(f"class discovery for {class_name!r} found {len(addresses)} matches: "
+                                   + ", ".join(f"0x{x:x}" for x in addresses))
+            requested_classes.append((class_name, addresses[0]))
+            print(f"DISCOVERED CLASS {class_name} @0x{addresses[0]:x}")
+        if not requested_classes:
+            raise InspectError("provide --class or --find-class")
+        for expected_name, address in requested_classes:
             lines = inspect_class(macho, address)
             actual = lines[0].split(" ", 1)[1].split(" @", 1)[0]
             if expected_name != "*" and actual != expected_name:
