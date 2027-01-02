@@ -57,7 +57,7 @@ if ! grep -q 'platform IOS' <<<"$PLATFORM"; then
   exit 1
 fi
 
-for SYMBOL in _BeModBootstrapLinkAnchor _BeModBootstrapInitialize _BeModBootstrapGetStatus _BeModBootstrapGetVersion; do
+for SYMBOL in _BeModBootstrapLinkAnchor _BeModBootstrapInitialize _BeModBootstrapGetStatus _BeModBootstrapGetVersion _BeModAttachOverlayToView _BeModInstallMinecraftUIKitHook; do
   if ! xcrun nm -gU "$BINARY" | grep -q " $SYMBOL$"; then
     echo "Required public symbol missing: $SYMBOL" >&2
     exit 1
