@@ -188,3 +188,31 @@ Complete HB0 only: resolve and document the target class hierarchy and
 Objective-C method contract from the exact IPA using read-only parsing, then
 decide whether the current UIKit hook is valid. Do not add more hook code or
 claim an API until HB0 evidence supports it.
+
+
+## 2027-01-02 — Native adapter registration seam and Swift runtime client
+
+Added a process-lifetime registration API in the C bootstrap entry:
+
+- `BeModRegisterHostBridgeV1` validates the complete table and successfully
+  queries host metadata before publishing the provider pointer atomically.
+- The first provider wins; a repeated registration of the same pointer is
+  idempotent, while a different provider is rejected.
+- The provider table and its context must remain valid for the process lifetime.
+  There is intentionally no unregister/replacement API in this first draft.
+- `BeModCopyHostInfoV1` returns a bounded, validated value copy and reports
+  NOT_READY until registration succeeds.
+- `BeModHostBridgeClient.hostInfo()` is the Swift Runtime-facing read-only
+  client. It returns copied metadata and maps bridge status values to typed
+  Swift errors. It never exposes a Minecraft pointer.
+
+Unit tests cover a missing provider table and the not-ready runtime state.
+The registration seam is provider-independent and is suitable for a mock
+provider test next. No Minecraft-specific provider is registered by the current
+code, and the runtime client is expected to report adapterNotReady in the
+present build.
+
+This does not pass HB0-HB3. The version-specific Minecraft adapter cannot be
+implemented safely until the exact target's class/view lifecycle and a viable
+in-process loading/signing path are verified. The current UIKit hook remains
+an unverified attachment attempt and is not treated as the provider.
