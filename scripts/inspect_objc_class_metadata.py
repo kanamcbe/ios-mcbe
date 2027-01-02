@@ -257,7 +257,7 @@ def main() -> int:
         for expected_name, address in args.classes:
             lines = inspect_class(macho, address)
             actual = lines[0].split(" ", 1)[1].split(" @", 1)[0]
-            if actual != expected_name:
+            if expected_name != "*" and actual != expected_name:
                 raise InspectError(
                     f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
                 )
