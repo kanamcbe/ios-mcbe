@@ -16,8 +16,20 @@ from pathlib import Path
 
 MH_MAGIC_64 = 0xFEEDFACF
 LC_SEGMENT_64 = 0x19
+LC_DYLD_CHAINED_FIXUPS = 0x80000034
+DYLD_CHAINED_PTR_64 = 2
 CPU_TYPE_ARM64 = 0x0100000C
 POINTER_MASK = 0x0000FFFFFFFFFFFF
+
+
+def decode_chained_ptr64(raw: int) -> tuple[int | None, int, bool]:
+    bind = bool((raw >> 63) & 1)
+    next_delta = (raw >> 51) & 0xFFF
+    if bind:
+        return None, next_delta, True
+    target = raw & ((1 << 36) - 1)
+    high8 = (raw >> 36) & 0xFF
+    return target | (high8 << 56), next_delta, False
 
 
 class InspectError(Exception):
@@ -56,6 +68,8 @@ class MachO:
             raise InspectError("load-command area exceeds file")
         self.segments: list[Segment] = []
         self.sections: list[Section] = []
+        self.chained_pointers: dict[int, int] = {}
+        fixups_command = None
         pos = 32
         for index in range(ncmds):
             if pos + 8 > command_end:
@@ -63,6 +77,15 @@ class MachO:
             cmd, cmdsize = struct.unpack_from("<II", data, pos)
             if cmdsize < 8 or pos + cmdsize > command_end:
                 raise InspectError(f"invalid load command size at {index}")
+            if cmd == LC_DYLD_CHAINED_FIXUPS:
+                if cmdsize < 16:
+                    raise InspectError("short LC_DYLD_CHAINED_FIXUPS")
+                dataoff, datasize = struct.unpack_from("<II", data, pos + 8)
+                if dataoff + datasize > len(data):
+                    raise InspectError("chained-fixups payload exceeds file")
+                if fixups_command is not None:
+                    raise InspectError("multiple LC_DYLD_CHAINED_FIXUPS commands")
+                fixups_command = (dataoff, datasize)
             if cmd == LC_SEGMENT_64:
                 if cmdsize < 72:
                     raise InspectError("short LC_SEGMENT_64")
@@ -84,6 +107,83 @@ class MachO:
             pos += cmdsize
         if pos != command_end:
             raise InspectError("load-command byte count mismatch")
+        if fixups_command is not None:
+            self._parse_chained_fixups(*fixups_command)
+
+    def _parse_chained_fixups(self, dataoff: int, datasize: int) -> None:
+        end = dataoff + datasize
+        if datasize < 28:
+            raise InspectError("truncated chained-fixups header")
+        version, starts_offset, _, _, _, _, _ = struct.unpack_from("<7I", self.data, dataoff)
+        if version != 0:
+            raise InspectError(f"unsupported chained-fixups version {version}")
+        starts = dataoff + starts_offset
+        if starts_offset < 28 or starts + 4 > end:
+            raise InspectError("invalid chained-fixups starts offset")
+        seg_count = struct.unpack_from("<I", self.data, starts)[0]
+        if seg_count > len(self.segments) or starts + 4 + seg_count * 4 > end:
+            raise InspectError("invalid chained-fixups segment table")
+        for seg_index in range(seg_count):
+            relative = struct.unpack_from("<I", self.data, starts + 4 + seg_index * 4)[0]
+            if relative == 0:
+                continue
+            info = starts + relative
+            if info + 22 > end:
+                raise InspectError("truncated chained segment header")
+            size, page_size, pointer_format = struct.unpack_from("<HHH", self.data, info)
+            segment_offset = struct.unpack_from("<Q", self.data, info + 8)[0]
+            page_count = struct.unpack_from("<H", self.data, info + 20)[0]
+            if size < 22 + page_count * 2 or info + size > end or not page_size:
+                raise InspectError("invalid chained segment size/page table")
+            if pointer_format != DYLD_CHAINED_PTR_64:
+                raise InspectError(f"unsupported chained pointer format {pointer_format}")
+            seg = self.segments[seg_index]
+            if segment_offset != seg.vmaddr - self.segments[0].vmaddr:
+                raise InspectError("chained segment offset does not match Mach-O segment")
+            page_starts = struct.unpack_from(f"<{page_count}H", self.data, info + 22) if page_count else ()
+            overflow_base = info + 22 + page_count * 2
+            overflow_count = (size - 22 - page_count * 2) // 2
+            for page_index, page_start in enumerate(page_starts):
+                if page_start == 0xFFFF:
+                    continue
+                chain_starts = []
+                if page_start & 0x8000:
+                    oi = page_start & 0x7FFF
+                    if oi >= overflow_count:
+                        raise InspectError("chained multi-start index exceeds overflow table")
+                    while oi < overflow_count:
+                        item = struct.unpack_from("<H", self.data, overflow_base + oi * 2)[0]
+                        chain_starts.append(item & 0x7FFF)
+                        oi += 1
+                        if item & 0x8000:
+                            break
+                    else:
+                        raise InspectError("unterminated chained multi-start list")
+                else:
+                    chain_starts.append(page_start)
+                for chain_start in chain_starts:
+                    location = seg.fileoff + page_index * page_size + chain_start
+                    page_end = seg.fileoff + (page_index + 1) * page_size
+                    if chain_start >= page_size or location + 8 > min(page_end, seg.fileoff + seg.filesize):
+                        raise InspectError("chained pointer starts outside file-backed page")
+                    for _ in range(page_size // 4 + 1):
+                        if location + 8 > seg.fileoff + seg.filesize:
+                            raise InspectError("chained pointer exceeds file-backed segment")
+                        raw = struct.unpack_from("<Q", self.data, location)[0]
+                        target, next_delta, bind = decode_chained_ptr64(raw)
+                        if not bind:
+                            vm_location = seg.vmaddr + location - seg.fileoff
+                            self.chained_pointers[vm_location] = target
+                        if not next_delta:
+                            break
+                        location += next_delta * 4
+                        if location + 8 > page_end:
+                            raise InspectError("chained pointer crosses page boundary")
+                    else:
+                        raise InspectError("chained pointer walk exceeded page limit")
+
+    def pointer_at(self, vmaddr: int) -> int:
+        return self.chained_pointers.get(vmaddr, self.u64(vmaddr))
 
     def offset(self, vmaddr: int, size: int = 1) -> int:
         for seg in self.segments:
@@ -172,13 +272,13 @@ def describe_methods(macho: MachO, list_address: int, label: str) -> list[str]:
             imp = entry + 8 + macho.i32(entry + 8)
             if not direct_selectors:
                 try:
-                    name_target = pointer(macho.u64(name_target))
+                    name_target = pointer(macho.pointer_at(name_target))
                 except InspectError:
                     name_target = 0
         else:
-            name_target = pointer(macho.u64(entry))
-            types_target = pointer(macho.u64(entry + 8))
-            imp = pointer(macho.u64(entry + 16))
+            name_target = pointer(macho.pointer_at(entry))
+            types_target = pointer(macho.pointer_at(entry + 8))
+            imp = pointer(macho.pointer_at(entry + 16))
         selector = safe_string(macho, name_target)
         types = safe_string(macho, types_target)
         lines.append(f"    [{index:02d}] {selector}  types={types}  IMP=0x{imp:x}")
@@ -203,11 +303,11 @@ def find_method(macho: MachO, list_address: int, selector: str) -> tuple[str, in
             types_target = entry + 4 + macho.i32(entry + 4)
             imp = entry + 8 + macho.i32(entry + 8)
             if not direct_selectors:
-                name_target = pointer(macho.u64(name_target))
+                name_target = pointer(macho.pointer_at(name_target))
         else:
-            name_target = pointer(macho.u64(entry))
-            types_target = pointer(macho.u64(entry + 8))
-            imp = pointer(macho.u64(entry + 16))
+            name_target = pointer(macho.pointer_at(entry))
+            types_target = pointer(macho.pointer_at(entry + 8))
+            imp = pointer(macho.pointer_at(entry + 16))
         if macho.cstring(name_target) == selector:
             return macho.cstring(types_target), imp
     raise InspectError(f"required selector not found: {selector}")
@@ -221,9 +321,9 @@ def describe_ivars(macho: MachO, list_address: int) -> list[str]:
     lines = [f"  ivars: count={count}, entrySize={stride}"]
     for index in range(count):
         entry = list_address + 8 + index * stride
-        offset_pointer = pointer(macho.u64(entry))
-        name_pointer = pointer(macho.u64(entry + 8))
-        type_pointer = pointer(macho.u64(entry + 16))
+        offset_pointer = pointer(macho.pointer_at(entry))
+        name_pointer = pointer(macho.pointer_at(entry + 8))
+        type_pointer = pointer(macho.pointer_at(entry + 16))
         try:
             offset = macho.i32(offset_pointer) if offset_pointer else -1
         except InspectError:
@@ -244,7 +344,7 @@ def resolve_class_ro(macho: MachO, data_bits: int) -> tuple[int, bytes, str, str
     candidates = [("direct", data_address)]
     for offset in (8, 24):
         try:
-            candidates.append((f"rw+{offset}", objc_data_pointer(macho.u64(data_address + offset))))
+            candidates.append((f"rw+{offset}", objc_data_pointer(macho.pointer_at(data_address + offset))))
         except InspectError:
             pass
     failures = []
@@ -298,8 +398,8 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
     class_address = pointer(class_address)
     indent = "  " * depth
     try:
-        isa = pointer(macho.u64(class_address))
-        superclass = pointer(macho.u64(class_address + 8))
+        isa = pointer(macho.pointer_at(class_address))
+        superclass = pointer(macho.pointer_at(class_address + 8))
         data_bits = macho.u64(class_address + 32)
         ro_address, ro, name, layout = resolve_class_ro(macho, data_bits)
         methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
@@ -316,7 +416,7 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
 
     if isa:
         try:
-            meta_ro_address = pointer(macho.u64(isa + 32))
+            meta_ro_address = pointer(macho.pointer_at(isa + 32))
             meta_ro = macho.read(meta_ro_address, 72)
             class_methods = pointer(struct.unpack_from("<Q", meta_ro, 32)[0])
             lines.extend(indent + x for x in describe_methods(macho, class_methods, "class methods"))
@@ -381,7 +481,7 @@ def main() -> int:
                 raise InspectError(
                     f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
                 )
-            _, ro, _, _ = resolve_class_ro(macho, macho.u64(pointer(address) + 32))
+            _, ro, _, _ = resolve_class_ro(macho, macho.pointer_at(pointer(address) + 32))
             method_list = pointer(struct.unpack_from("<Q", ro, 32)[0])
             for requirement in args.require_method:
                 if "=" not in requirement:
