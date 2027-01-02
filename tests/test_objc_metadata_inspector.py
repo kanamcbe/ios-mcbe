@@ -42,6 +42,19 @@ class MemoryImage:
 
 
 class RelativeMethodListTests(unittest.TestCase):
+    def test_decodes_dyld_chained_ptr64_rebase(self):
+        raw = 0x123456789 | (0xAB << 36) | (3 << 51)
+        target, next_delta, bind = INSPECTOR.decode_chained_ptr64(raw)
+        self.assertEqual(target, 0xAB00000123456789)
+        self.assertEqual(next_delta, 3)
+        self.assertFalse(bind)
+
+    def test_skips_dyld_chained_ptr64_bind(self):
+        target, next_delta, bind = INSPECTOR.decode_chained_ptr64((1 << 63) | (2 << 51) | 7)
+        self.assertIsNone(target)
+        self.assertEqual(next_delta, 2)
+        self.assertTrue(bind)
+
     def test_strips_high_pointer_authentication_bits(self):
         self.assertEqual(INSPECTOR.pointer(0x1000011212E3E0), 0x11212E3E0)
 
