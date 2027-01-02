@@ -12,6 +12,13 @@ public struct BeModHostRuntimeInfo: Sendable, Equatable {
     public let gameBuild: String
 }
 
+
+/// A pointer-free copy of the host's current coarse game phase.
+public struct BeModGameRuntimeSnapshot: Sendable, Equatable {
+    public let phase: UInt32
+    public let monotonicTimeNanoseconds: UInt64
+}
+
 /// Errors returned while querying the process-local host adapter.
 public enum BeModHostBridgeClientError: Error, Equatable {
     case adapterNotReady
@@ -23,6 +30,32 @@ public enum BeModHostBridgeClientError: Error, Equatable {
 
 /// Runtime-side, read-only entry point for the currently registered host.
 public enum BeModHostBridgeClient {
+    /// Fetches a validated, copied game-state snapshot from the native bridge.
+    public static func gameSnapshot() throws -> BeModGameRuntimeSnapshot {
+        var raw = BeModGameSnapshotV1()
+        let result = BeModCopyGameSnapshotV1(&raw)
+
+        switch result {
+        case Int32(BEMOD_BRIDGE_OK):
+            break
+        case Int32(BEMOD_BRIDGE_NOT_READY):
+            throw BeModHostBridgeClientError.adapterNotReady
+        case Int32(BEMOD_BRIDGE_NOT_SUPPORTED):
+            throw BeModHostBridgeClientError.unsupported
+        case Int32(BEMOD_BRIDGE_ABI_MISMATCH):
+            throw BeModHostBridgeClientError.abiMismatch
+        case Int32(BEMOD_BRIDGE_INVALID_ARGUMENT):
+            throw BeModHostBridgeClientError.invalidHostResponse
+        default:
+            throw BeModHostBridgeClientError.bridgeFailure(result)
+        }
+
+        return BeModGameRuntimeSnapshot(
+            phase: raw.phase,
+            monotonicTimeNanoseconds: raw.monotonic_time_ns
+        )
+    }
+
     /// Fetches a validated, copied metadata snapshot from the native bridge.
     /// This call does not discover or register a Minecraft adapter.
     public static func hostInfo() throws -> BeModHostRuntimeInfo {
