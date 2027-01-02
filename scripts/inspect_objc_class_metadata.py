@@ -130,7 +130,7 @@ class MachO:
             info = starts + relative
             if info + 22 > end:
                 raise InspectError("truncated chained segment header")
-            size, page_size, pointer_format = struct.unpack_from("<HHH", self.data, info)
+            size, page_size, pointer_format = struct.unpack_from("<IHH", self.data, info)
             segment_offset = struct.unpack_from("<Q", self.data, info + 8)[0]
             page_count = struct.unpack_from("<H", self.data, info + 20)[0]
             if size < 22 + page_count * 2 or info + size > end or not page_size:
