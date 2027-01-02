@@ -351,3 +351,11 @@ guessing class-list pointer fixups. Its first target is to resolve the three
 previously identified classes and then inspect the superclass address printed
 for `minecraftpeViewController`. No decoded method or IMP should be used as a
 hook until the output is cross-checked against independent metadata evidence.
+
+
+The class-address parser was additionally hardened for the high pointer bits
+present in the previously recorded addresses (for example,
+`0x1000011212e3e0`). It strips the high authentication/tag bits before
+mapping the address into the Mach-O's 48-bit VM range, and a synthetic test
+covers this normalization. This is a decoding accommodation, not proof that
+every pointer in the target binary is already fixed up or safely dereferenceable.
