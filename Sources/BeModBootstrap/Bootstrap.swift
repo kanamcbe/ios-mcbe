@@ -5,7 +5,7 @@ import BeModBootstrapEntry
 ///
 /// The C entry target owns the image-load constructor. This Swift API is a
 /// later explicit initialization/status surface; it does not access Minecraft
-/// internals or claim that a game callback has been connected.
+/// internals. A separate, version-pinned UIKit layout hook is installed by the C entry.
 private enum BeModBootstrapState {
     static let lock = NSLock()
     static var initialized = false
@@ -48,7 +48,7 @@ import BeModCore
 
 /// Explicit UIKit attachment API for a host integration that has already
 /// obtained Minecraft's live UIView on the main thread.
-/// This does not discover the view or install lifecycle hooks automatically.
+/// The lifecycle hook supplies the controller-owned host view automatically.
 @MainActor
 public enum BeModHostIntegration {
     @discardableResult
