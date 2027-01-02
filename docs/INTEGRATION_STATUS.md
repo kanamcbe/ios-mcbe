@@ -441,3 +441,20 @@ Use read-only disassembly/xref analysis of the verified implementations of
 to identify where the controller creates, stores, adds, and removes its UIKit
 views. Cross-check the `_pointerView` ivar references and EAGLView class
 references. Do not choose a hook based on method names or IMP addresses alone.
+
+
+## 2027-01-02 — Dependency-free ARM64 method inspection
+
+The user's a-Shell environment has no `llvm-objdump`, `otool`, or `objdump`.
+Added `scripts/inspect_arm64_methods.py`, a read-only Python inspector that
+extracts Objective-C method IMPs from the target ARM64 Mach-O inside the IPA
+and prints a conservative subset of AArch64 instructions. Unknown instruction
+words are retained as raw `.word` values; this is not a complete disassembler.
+It does not modify or extract the IPA.
+
+CI Python syntax validation now includes this script. The next local inspection
+targets `initView`, `releaseView`, `viewDidLoad`, and
+`viewDidLayoutSubviews` in `minecraftpeViewControllerBase`, then checks
+whether the resulting instruction evidence identifies the actual game view.
+No hook target or view identity is inferred from method names or ivar types
+alone.
