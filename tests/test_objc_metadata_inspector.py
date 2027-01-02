@@ -27,7 +27,9 @@ class MemoryImage:
             raise INSPECTOR.InspectError(f"unmapped test address 0x{address:x}") from exc
 
     def pointer_at(self, address):
-        return self.chained_pointers.get(address, self.u64(address))
+        if address in self.chained_pointers:
+            return self.chained_pointers[address]
+        return self.u64(address)
 
     def i32(self, address):
         return struct.unpack("<i", self.read(address, 4))[0]
