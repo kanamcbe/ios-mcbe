@@ -76,22 +76,42 @@ def adrp_target(word, pc):
     imm = sx((immhi << 2) | immlo, 21) << 12
     return (pc & ~0xFFF) + imm
 
+def decode_ldrsw_uimm(word):
+    """Decode LDRSW Xt, [Xn, #imm12*4] (unsigned-immediate form)."""
+    if (word & 0xFFC00000) != 0xB9800000:
+        return None
+    imm = ((word >> 10) & 0xFFF) << 2
+    rn = (word >> 5) & 0x1F
+    rt = word & 0x1F
+    return rn, rt, imm
+
 def find_mcreate_refs(data):
+    """Find ADRP-to-page followed immediately by LDRSW of the exact ivar slot."""
     target_page = MCREATE_IVAR_OFFSET_PTR & ~0xFFF
     hits = []
     start = 0xC000
-    end = min(len(data) - 4, 0xFBB1050 + start)
+    end = min(len(data) - 8, 0xFBB1050 + start)
     for off in range(start, end, 4):
         word = struct.unpack_from("<I", data, off)[0]
-        pc = BASE + off
-        page = adrp_target(word, pc)
-        if page == target_page:
-            window = []
-            for k in range(0, 6):
-                p = off + k * 4
-                if p + 4 <= len(data):
-                    window.append((BASE + p, struct.unpack_from("<I", data, p)[0]))
-            hits.append((pc, window))
+        page = adrp_target(word, BASE + off)
+        if page != target_page:
+            continue
+        adrp_rd = word & 0x1F
+        load_word = struct.unpack_from("<I", data, off + 4)[0]
+        decoded = decode_ldrsw_uimm(load_word)
+        if decoded is None:
+            continue
+        rn, rt, imm = decoded
+        if rn == adrp_rd and imm == (MCREATE_IVAR_OFFSET_PTR & 0xFFF):
+            hits.append({
+                "adrp": BASE + off,
+                "load": BASE + off + 4,
+                "base_reg": adrp_rd,
+                "dest_reg": rt,
+                "offset": imm,
+                "adrp_word": word,
+                "load_word": load_word,
+            })
     return hits
 
 def nearest_method(methods, address):
@@ -108,15 +128,16 @@ def print_methods(methods, filter_text=None):
             print(f'{m["imp"]:#x}  {m["name"]:<48} {m["type"]}')
 
 def mode_mcreate(data, methods):
-    print("=== mCreateGame ivar reference scan ===")
+    print("=== exact mCreateGame ivar-offset loads ===")
     print("ivar-offset global:", hex(MCREATE_IVAR_OFFSET_PTR))
     hits = find_mcreate_refs(data)
-    print("ADRP references to containing page:", len(hits))
-    for pc, window in hits:
-        print(f"\nREF {pc:#x}  nearest method: {nearest_method(methods, pc)}")
-        for addr, word in window:
-            print(f"  {addr:#x}: {word:#010x}")
-    print("\n=== related method selectors ===")
+    print("Exact ADRP + LDRSW references:", len(hits))
+    for h in hits:
+        print(f'\\nADRP {h["adrp"]:#x}: {h["adrp_word"]:#010x}')
+        print(f'  LDRSW {h["load"]:#x}: {h["load_word"]:#010x}')
+        print(f'  base=X{h["base_reg"]}, result=X{h["dest_reg"]}, ivar-offset=+{h["offset"]:#x}')
+    print("\\nNote: these prove exact references to the mCreateGame ivar-offset global; they do not alone prove assignment or invocation.")
+    print("\\n=== related Objective-C method selectors (exact IMPs) ===")
     for m in methods:
         if any(k in m["name"].lower() for k in ("create", "game", "app", "view", "init")):
             print(f'{m["imp"]:#x}  {m["name"]}  {m["type"]}')
@@ -161,7 +182,7 @@ def main():
         print("Mach-O bytes:", len(data))
         print("SHA256:", hashlib.sha256(data).hexdigest())
         print("Objective-C methods:", len(methods))
-        print("mCreateGame page references:", len(find_mcreate_refs(data)))
+        print("Exact mCreateGame ivar-offset loads:", len(find_mcreate_refs(data)))
         print("Lifecycle candidates:")
         for m in methods:
             if any(k.lower() in m["name"].lower() for k in ("startApp", "shutdownApp", "viewDidLoad", "getMinecraftGame")):
