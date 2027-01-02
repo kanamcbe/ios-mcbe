@@ -155,6 +155,6 @@ public final class BeModCapabilityRegistry {
     public func descriptors() -> [BeModCapabilityDescriptor] {
         lock.lock()
         defer { lock.unlock() }
-        return providers.values.map(\\.descriptor).sorted { $0.id.rawValue < $1.id.rawValue }
+        return providers.values.map(\.descriptor).sorted { $0.id.rawValue < $1.id.rawValue }
     }
 }
