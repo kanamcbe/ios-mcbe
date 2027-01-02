@@ -74,10 +74,13 @@ static void bemod_install_controller_hook(void) {
                      "[BeMod] Minecraft UIViewController layout hook installed");
 }
 
+static void bemod_install_on_main_queue(void *context) {
+    (void)context;
+    bemod_install_controller_hook();
+}
+
 void BeModInstallMinecraftUIKitHook(void) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        bemod_install_controller_hook();
-    });
+    dispatch_async_f(dispatch_get_main_queue(), NULL, bemod_install_on_main_queue);
 }
 
 
