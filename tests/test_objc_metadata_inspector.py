@@ -1,0 +1,87 @@
+import importlib.util
+import struct
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "inspect_objc_class_metadata.py"
+SPEC = importlib.util.spec_from_file_location("objc_inspector", SCRIPT)
+INSPECTOR = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(INSPECTOR)
+
+
+class MemoryImage:
+    def __init__(self):
+        self.memory = {}
+
+    def put(self, address, data):
+        for index, byte in enumerate(data):
+            self.memory[address + index] = byte
+
+    def read(self, address, size):
+        try:
+            return bytes(self.memory[address + index] for index in range(size))
+        except KeyError as exc:
+            raise INSPECTOR.InspectError(f"unmapped test address 0x{address:x}") from exc
+
+    def i32(self, address):
+        return struct.unpack("<i", self.read(address, 4))[0]
+
+    def u64(self, address):
+        return struct.unpack("<Q", self.read(address, 8))[0]
+
+    def cstring(self, address, limit=4096):
+        out = bytearray()
+        for index in range(limit):
+            value = self.read(address + index, 1)[0]
+            if value == 0:
+                return out.decode("utf-8")
+            out.append(value)
+        raise INSPECTOR.InspectError("unterminated test string")
+
+
+class RelativeMethodListTests(unittest.TestCase):
+    def test_decodes_direct_relative_selector_and_imp(self):
+        image = MemoryImage()
+        base = 0x1000
+        entry = base + 8
+        image.put(base, struct.pack("<II", 0xC000000C, 1))
+        image.put(entry, struct.pack("<iii", 0x1100 - entry,
+                                     0x1120 - (entry + 4),
+                                     0x2000 - (entry + 8)))
+        image.put(0x1100, b"viewDidLoad\\0")
+        image.put(0x1120, b"v16@0:8\\0")
+        lines = INSPECTOR.describe_methods(image, base, "instance methods")
+        self.assertIn("viewDidLoad", lines[1])
+        self.assertIn("IMP=0x2000", lines[1])
+        self.assertIn("types=v16@0:8", lines[1])
+
+    def test_decodes_indirect_relative_selector_reference(self):
+        image = MemoryImage()
+        base = 0x3000
+        entry = base + 8
+        image.put(base, struct.pack("<II", 0x8000000C, 1))
+        image.put(entry, struct.pack("<iii", 0x3100 - entry,
+                                     0x3120 - (entry + 4),
+                                     0x4000 - (entry + 8)))
+        image.put(0x3100, struct.pack("<Q", 0x3200))
+        image.put(0x3200, b"loadView\\0")
+        image.put(0x3120, b"v16@0:8\\0")
+        lines = INSPECTOR.describe_methods(image, base, "instance methods")
+        self.assertIn("loadView", lines[1])
+        self.assertIn("IMP=0x4000", lines[1])
+
+    def test_decodes_ivar_type_and_offset(self):
+        image = MemoryImage()
+        base = 0x5000
+        image.put(base, struct.pack("<II", 32, 1))
+        image.put(base + 8, struct.pack("<QQQII", 0x5100, 0x5200, 0x5300, 3, 8))
+        image.put(0x5100, struct.pack("<i", 0xB0))
+        image.put(0x5200, b"_pointerView\\0")
+        image.put(0x5300, b"@\\"UIView\\"\\0")
+        lines = INSPECTOR.describe_ivars(image, base)
+        self.assertIn("_pointerView", lines[1])
+        self.assertIn("offset=176", lines[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
