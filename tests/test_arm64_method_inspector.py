@@ -58,15 +58,15 @@ class ClassLayoutTests(unittest.TestCase):
         image.put(ro, bytes(72))
         image.put(ro + 24, struct.pack("<Q", name))
         image.put(ro + 32, struct.pack("<Q", methods))
-        image.put(name, b"minecraftpeViewControllerBase\\0")
+        image.put(name, b"minecraftpeViewControllerBase\0")
         image.put(methods, struct.pack("<II", 0x8000000C, 1))
         entry = methods + 8
         image.put(entry, struct.pack("<iii", 0x6000 - entry,
                                      0x6100 - (entry + 4),
                                      0x7000 - (entry + 8)))
         image.put(0x6000, struct.pack("<Q", 0x6200))
-        image.put(0x6200, b"viewDidLoad\\0")
-        image.put(0x6100, b"v16@0:8\\0")
+        image.put(0x6200, b"viewDidLoad\0")
+        image.put(0x6100, b"v16@0:8\0")
         return image
 
     def test_resolves_direct_class_ro(self):
