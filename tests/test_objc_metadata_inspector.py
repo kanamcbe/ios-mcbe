@@ -40,6 +40,9 @@ class MemoryImage:
 
 
 class RelativeMethodListTests(unittest.TestCase):
+    def test_strips_high_pointer_authentication_bits(self):
+        self.assertEqual(INSPECTOR.pointer(0x1000011212E3E0), 0x11212E3E0)
+
     def test_decodes_direct_relative_selector_and_imp(self):
         image = MemoryImage()
         base = 0x1000
