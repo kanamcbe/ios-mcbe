@@ -133,10 +133,18 @@ def mode_mcreate(data, methods):
     hits = find_mcreate_refs(data)
     print("Exact ADRP + LDRSW references:", len(hits))
     for h in hits:
-        print(f'\\nADRP {h["adrp"]:#x}: {h["adrp_word"]:#010x}')
-        print(f'  LDRSW {h["load"]:#x}: {h["load_word"]:#010x}')
-        print(f'  base=X{h["base_reg"]}, result=X{h["dest_reg"]}, ivar-offset=+{h["offset"]:#x}')
-    print("\\nNote: these prove exact references to the mCreateGame ivar-offset global; they do not alone prove assignment or invocation.")
+        print(f"\\n--- reference at {h['adrp']:#x} ---")
+        print(f"ADRP {h['adrp']:#x}: {h['adrp_word']:#010x}")
+        print(f"LDRSW {h['load']:#x}: {h['load_word']:#010x}  ; [X{h['base_reg']}, +{h['offset']:#x}] -> X{h['dest_reg']}")
+        center = h["adrp"] - BASE
+        lo = max(0xC000, center - 0x20)
+        hi = min(len(data) - 4, center + 0x30)
+        print("  nearby instructions:")
+        for off in range(lo, hi, 4):
+            word = struct.unpack_from("<I", data, off)[0]
+            mark = ">" if off == center or off == center + 4 else " "
+            print(f"  {mark} {BASE+off:#x}: {word:#010x}")
+    print("\\nNote: exact references prove access to the mCreateGame ivar-offset global, not by themselves assignment or invocation.")
     print("\\n=== related Objective-C method selectors (exact IMPs) ===")
     for m in methods:
         if any(k in m["name"].lower() for k in ("create", "game", "app", "view", "init")):
