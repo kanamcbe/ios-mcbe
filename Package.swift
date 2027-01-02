@@ -9,6 +9,7 @@ let package = Package(
     ],
     products: [
         .library(name: "BeModCore", targets: ["BeModCore"]),
+        .library(name: "BeModScriptRuntime", targets: ["BeModScriptRuntime"]),
         .library(
             name: "BeModBootstrap",
             type: .dynamic,
@@ -17,15 +18,17 @@ let package = Package(
     ],
     targets: [
         .target(name: "BeModCore"),
+        .target(name: "BeModScriptRuntime"),
         .target(
             name: "BeModBootstrap",
-            dependencies: ["BeModBootstrapEntry", "BeModCore"]
+            dependencies: ["BeModBootstrapEntry", "BeModCore", "BeModScriptRuntime"]
         ),
         .target(
             name: "BeModBootstrapEntry",
             publicHeadersPath: "include"
         ),
         .testTarget(name: "BeModCoreTests", dependencies: ["BeModCore"]),
+        .testTarget(name: "BeModScriptRuntimeTests", dependencies: ["BeModScriptRuntime"]),
         .target(
             name: "BeModHostBridgeTestSupport",
             dependencies: ["BeModBootstrapEntry"],
