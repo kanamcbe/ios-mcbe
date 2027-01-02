@@ -138,7 +138,7 @@ class MachO:
             if pointer_format != DYLD_CHAINED_PTR_64:
                 raise InspectError(f"unsupported chained pointer format {pointer_format}")
             seg = self.segments[seg_index]
-            if segment_offset != seg.vmaddr - min(item.vmaddr for item in self.segments):
+            if segment_offset != seg.vmaddr - min(item.vmaddr for item in self.segments if item.filesize):
                 raise InspectError("chained segment offset does not match Mach-O segment")
             page_starts = struct.unpack_from(f"<{page_count}H", self.data, info + 22) if page_count else ()
             for page_index, page_start in enumerate(page_starts):
