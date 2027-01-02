@@ -166,6 +166,8 @@ A successful unit test or CI build never implies an in-game bridge works.
 
 ## Current known status
 
+- The provisional C header now provides table validation and a bounded host-info query helper. The helper clears output on provider errors and rejects ABI-major mismatches, undersized structs, unterminated build identifiers, and advertised capabilities without matching callbacks. These are ABI-shape safeguards only; no Minecraft provider is registered or verified.
+
 As of 2027-01-02:
 - The repository has a SwiftUI/UIKit overlay shell and an explicit host-view
   installer API.
