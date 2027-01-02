@@ -47,6 +47,25 @@ final class ModArchiveInspectorTests: XCTestCase {
         }
     }
 
+    func testRejectsFractionalCompressionRatioAboveLimit() {
+        let archive = makeZip(entries: [Entry(name: "ratio.bin", dataSize: 201, compressedSize: 1)])
+        let limits = ModArchiveLimits(maximumCompressionRatio: 200)
+        XCTAssertThrowsError(try ModArchiveInspector.inspect(archive, limits: limits)) {
+            XCTAssertEqual($0 as? ModArchiveError, .suspiciousCompressionRatio("ratio.bin"))
+        }
+    }
+
+    func testRejectsTotalUncompressedSizeAboveLimit() {
+        let archive = makeZip(entries: [
+            Entry(name: "one.bin", dataSize: 6, compressedSize: 6),
+            Entry(name: "two.bin", dataSize: 6, compressedSize: 6)
+        ])
+        let limits = ModArchiveLimits(maximumTotalUncompressedBytes: 10)
+        XCTAssertThrowsError(try ModArchiveInspector.inspect(archive, limits: limits)) {
+            XCTAssertEqual($0 as? ModArchiveError, .totalUncompressedSizeExceeded)
+        }
+    }
+
     func testRejectsDuplicatePaths() {
         let entries = [
             Entry(name: "same.txt", dataSize: 1, compressedSize: 1),
