@@ -141,18 +141,17 @@ class MachO:
             if segment_offset != seg.vmaddr - min(item.vmaddr for item in self.segments):
                 raise InspectError("chained segment offset does not match Mach-O segment")
             page_starts = struct.unpack_from(f"<{page_count}H", self.data, info + 22) if page_count else ()
-            overflow_base = info + 22 + page_count * 2
-            overflow_count = (size - 22 - page_count * 2) // 2
             for page_index, page_start in enumerate(page_starts):
                 if page_start == 0xFFFF:
                     continue
                 chain_starts = []
                 if page_start & 0x8000:
                     oi = page_start & 0x7FFF
-                    if oi >= overflow_count:
+                    total_starts = (size - 22) // 2
+                    if oi < page_count or oi >= total_starts:
                         raise InspectError("chained multi-start index exceeds overflow table")
-                    while oi < overflow_count:
-                        item = struct.unpack_from("<H", self.data, overflow_base + oi * 2)[0]
+                    while oi < total_starts:
+                        item = struct.unpack_from("<H", self.data, info + 22 + oi * 2)[0]
                         chain_starts.append(item & 0x7FFF)
                         oi += 1
                         if item & 0x8000:
@@ -380,12 +379,12 @@ def find_class_addresses(macho: MachO, expected_name: str) -> list[int]:
         if section.size % 8:
             raise InspectError(f"{section.segment},{section.name}: size is not pointer-aligned")
         for offset in range(0, section.size, 8):
-            class_address = pointer(macho.u64(section.vmaddr + offset))
+            class_address = pointer(macho.pointer_at(section.vmaddr + offset))
             if not class_address or class_address in seen:
                 continue
             seen.add(class_address)
             try:
-                data_bits = macho.u64(class_address + 32)
+                data_bits = macho.pointer_at(class_address + 32)
                 _, _, actual_name, _ = resolve_class_ro(macho, data_bits)
             except (InspectError, struct.error):
                 continue
