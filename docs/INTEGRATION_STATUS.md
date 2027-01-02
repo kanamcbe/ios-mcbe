@@ -305,3 +305,19 @@ install reattaches that same instance rather than creating a duplicate.
 This is a defensive improvement to the explicit attachment seam. It does not
 identify the correct Minecraft UIView, establish a UIKit lifecycle callback,
 or make attachment automatic. The change is awaiting CI compilation and tests.
+
+
+## 2027-01-02 — Keep the floating menu entry point reachable
+
+A UI review found a dead-end setting: disabling "Show menu shortcut" hid the
+only control that can expand the collapsed overlay. After closing the panel,
+the user could no longer reopen Settings or Mods. The setting row and the
+visibility binding were removed. The floating Be toggle now remains visible,
+consistent with `BeModOverlayModel.toggleIsVisible`, and the Settings page
+explains why it stays available. The legacy Codable preference field remains
+in the settings model for compatibility with previously stored preferences,
+but no longer hides the only menu entry point.
+
+This is a UI reachability fix; it does not change Minecraft view discovery or
+the explicit host attachment boundary. CI validation is pending for this
+source revision.
