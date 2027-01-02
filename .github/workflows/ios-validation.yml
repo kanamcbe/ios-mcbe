@@ -22,7 +22,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Validate read-only IPA preflight script syntax
-        run: python3 -m py_compile scripts/ipa-integration-preflight.py scripts/inspect_objc_class_metadata.py scripts/inspect_arm64_methods.py
+        run: python3 -m py_compile scripts/ipa-integration-preflight.py scripts/inspect_objc_class_metadata.py scripts/inspect_arm64_methods.py tools/bemod_macho_loadcmd.py
       - name: Test read-only Mach-O preflight parser
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
