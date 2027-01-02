@@ -38,6 +38,10 @@ BeModBridgeResult BeModRegisterHostBridgeV1(const BeModHostBridgeV1 *bridge);
 /// Returns NOT_READY until an adapter has registered successfully.
 BeModBridgeResult BeModCopyHostInfoV1(BeModHostInfoV1 *out_info);
 
+/// Copy a validated, pointer-free game snapshot from the registered adapter.
+/// Returns NOT_SUPPORTED when the adapter does not advertise snapshots.
+BeModBridgeResult BeModCopyGameSnapshotV1(BeModGameSnapshotV1 *out_snapshot);
+
 /// Schedules version-pinned Minecraft UIKit host-view discovery on the main queue.
 void BeModInstallMinecraftUIKitHook(void);
 
