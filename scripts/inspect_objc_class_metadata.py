@@ -58,7 +58,7 @@ class MachO:
                 if cmdsize < 72:
                     raise InspectError("short LC_SEGMENT_64")
                 fields = struct.unpack_from("<II16sQQQQiiII", data, pos)
-                name = fields[2].split(b"\\0", 1)[0].decode("ascii", "replace")
+                name = fields[2].split(b"\0", 1)[0].decode("ascii", "replace")
                 vmaddr, vmsize, fileoff, filesize = fields[3:7]
                 if fileoff + filesize > len(data):
                     raise InspectError(f"segment {name} exceeds file")
@@ -86,7 +86,7 @@ class MachO:
 
     def cstring(self, vmaddr: int, limit: int = 4096) -> str:
         off = self.offset(vmaddr)
-        end = self.data.find(b"\\0", off, min(len(self.data), off + limit))
+        end = self.data.find(b"\0", off, min(len(self.data), off + limit))
         if end < 0:
             raise InspectError(f"unterminated string at 0x{vmaddr:x}")
         return self.data[off:end].decode("utf-8", "replace")
@@ -244,7 +244,7 @@ def main() -> int:
                 raise InspectError(
                     f"class address 0x{address:x} resolved to {actual!r}, expected {expected_name!r}"
                 )
-            print("\\n".join(lines))
+            print("\n".join(lines))
             print()
     except (InspectError, OSError, zipfile.BadZipFile) as exc:
         print(f"READ-ONLY OBJC INSPECTION: FAIL — {exc}", file=sys.stderr)
