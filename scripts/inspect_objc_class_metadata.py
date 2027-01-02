@@ -110,7 +110,13 @@ class MachO:
 
 
 def pointer(value: int) -> int:
+    # Preserve low bits: C-string and relative-selector targets may be unaligned.
     return value & POINTER_MASK
+
+
+def objc_data_pointer(value: int) -> int:
+    # class_t.data contains FAST_DATA/low-bit flags; clear them only here.
+    return pointer(value) & ~0x7
 
 
 def safe_string(macho: MachO, address: int) -> str:
@@ -192,7 +198,7 @@ def inspect_class(macho: MachO, class_address: int, depth: int = 0) -> list[str]
         isa = pointer(macho.u64(class_address))
         superclass = pointer(macho.u64(class_address + 8))
         data_bits = macho.u64(class_address + 32)
-        ro_address = pointer(data_bits)
+        ro_address = objc_data_pointer(data_bits)
         ro = macho.read(ro_address, 72)
         name_address = pointer(struct.unpack_from("<Q", ro, 24)[0])
         methods_address = pointer(struct.unpack_from("<Q", ro, 32)[0])
