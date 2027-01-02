@@ -23,7 +23,7 @@ The leading hypothesis is a Minecraft-bundled integration host: Minecraft must e
 
 An embedded interpreted runtime (for example WASM) may be safer for user-supplied modules than downloading native dylibs, but it still needs the Minecraft-side bridge and a deliberately limited host API. Native modules remain unproven and must not be treated as loadable merely because their package is recognized.
 
-See [iOS Native MOD Feasibility Research](IOS_NATIVE_MOD_FEASIBILITY.md) for the full assessment, constraints, open questions and proof plan.
+See [iOS Native MOD Feasibility Research](IOS_NATIVE_MOD_FEASIBILITY.md) for the full assessment, constraints, open questions and proof plan. See [Minecraft-embedded BeMod entry point plan](EMBEDDED_HOST_ENTRY_PLAN.md) for the concrete entry-point architecture and proof gates.
 
 ## Non-negotiable platform constraints
 
