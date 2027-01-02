@@ -28,6 +28,16 @@ int32_t BeModBootstrapGetStatus(void);
 /// Returns the semantic version of this bootstrap build.
 const char *BeModBootstrapGetVersion(void);
 
+/// Register one process-lifetime, version-specific host adapter.
+/// The provider's table and context must remain valid until process exit.
+/// Registration validates and copies host metadata before publishing the table.
+/// A second registration is rejected; no replacement or teardown is supported.
+BeModBridgeResult BeModRegisterHostBridgeV1(const BeModHostBridgeV1 *bridge);
+
+/// Copy validated host metadata from the registered adapter.
+/// Returns NOT_READY until an adapter has registered successfully.
+BeModBridgeResult BeModCopyHostInfoV1(BeModHostInfoV1 *out_info);
+
 /// Schedules version-pinned Minecraft UIKit host-view discovery on the main queue.
 void BeModInstallMinecraftUIKitHook(void);
 
