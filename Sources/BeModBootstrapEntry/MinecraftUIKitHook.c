@@ -63,13 +63,20 @@ static bool bemod_install_controller_hook(void) {
     }
 
     Method method = class_getInstanceMethod(target, selector);
-    if (!method) {
+    /*
+     * A class can become visible before all of its runtime metadata/categories
+     * are ready. Keep retrying when the selector is absent instead of silently
+     * abandoning the only installation attempt.
+     */
+    if (!method) return false;
+
+    IMP previous = method_getImplementation(method);
+    if (!previous) {
         os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_ERROR,
-                         "[BeMod] Minecraft viewDidLoad missing; entry hook refused");
+                         "[BeMod] Minecraft viewDidLoad has no implementation; entry hook refused");
         return true;
     }
 
-    IMP previous = method_getImplementation(method);
     class_replaceMethod(target, selector, (IMP)bemod_view_did_load,
                         method_getTypeEncoding(method));
     bemod_original_view_did_load = (ViewDidLoadIMP)previous;
