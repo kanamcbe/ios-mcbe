@@ -79,7 +79,7 @@ class RelativeMethodListTests(unittest.TestCase):
         image.put(class_address + 32, struct.pack("<Q", ro_address))
         image.put(ro_address, bytes(72))
         image.put(ro_address + 24, struct.pack("<Q", name_address))
-        image.put(name_address, b"minecraftpeViewControllerBase\\0")
+        image.put(name_address, b"minecraftpeViewControllerBase\0")
         self.assertEqual(
             INSPECTOR.find_class_addresses(image, "minecraftpeViewControllerBase"),
             [class_address],
