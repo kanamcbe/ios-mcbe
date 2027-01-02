@@ -259,3 +259,34 @@ lifecycle hook, or call the API automatically. The runtime attachment gate
 remains open. The updated package and framework must pass a new iOS build before
 the resulting artifact can be considered verified. The earlier Run #57
 artifact does not contain these new changes.
+
+
+## 2027-01-02 — Run #61: BeModCore linked into the iOS Bootstrap framework
+
+GitHub Actions run #61 (commit `3ec68bac759a85f6a150c260a4d52f95daf66124e`)
+completed successfully. Both the Ubuntu read-only IPA preflight tests and the
+macOS Swift package tests / iOS ARM64 framework build / archive / artifact
+upload steps passed.
+
+The resulting artifact `bemod-ios-arm64-framework` (artifact ID
+`18439883857`) was downloaded and inspected in the build environment:
+
+- Framework executable is an ARM64 Mach-O dynamic library for iOS.
+- Framework bundle ID: `ios-mcbe.BeModBootstrap`.
+- Minimum OS: iOS 16.0.
+- Install name: `@rpath/BeModBootstrap.framework/BeModBootstrap`.
+- UIKit and CoreGraphics are linked.
+- Export trie includes the Swift `BeModHostIntegration.installOverlay` and
+  `uninstallOverlay` entry points.
+- The binary symbol table contains BeModCore overlay panel and layout code,
+  confirming BeModCore is linked into this framework rather than merely built
+  as an unrelated package product.
+- Framework executable SHA-256:
+  `3f5010eaec74a92b387402a0dfe0e50c5b5779ec59491f9b60d4f246fa5ec8f2`.
+
+This verifies the new framework build and static contents only. It does not
+prove that the framework has been embedded or signed inside Minecraft, nor that
+the explicit host-view attachment API has been called in the Minecraft process.
+Automatic Minecraft UIView discovery, lifecycle hookup, runtime callback,
+IPA modification, signing, installation, and in-game behaviour remain
+unverified.
