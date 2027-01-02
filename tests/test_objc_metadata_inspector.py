@@ -62,7 +62,7 @@ class RelativeMethodListTests(unittest.TestCase):
         image.put(ro_address, bytes(72))
         image.put(ro_address + 24, struct.pack("<Q", name_address))
         image.put(ro_address + 32, struct.pack("<Q", methods_address))
-        image.put(name_address, b"minecraftpeViewControllerBase\\0")
+        image.put(name_address, b"minecraftpeViewControllerBase\0")
         image.put(methods_address, struct.pack("<II", 0x8000000C, 0))
         resolved, ro, name, layout = INSPECTOR.resolve_class_ro(
             image, image.u64(class_address + 32)
