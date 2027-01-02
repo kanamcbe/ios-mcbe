@@ -68,4 +68,19 @@ public enum BeModHostIntegration {
         BeModOverlayInstaller.uninstall(overlay)
     }
 }
+
+/// C-callable bridge used by the version-pinned UIKit lifecycle hook.
+/// Minecraft's viewDidLayoutSubviews callback is expected on the main thread;
+/// fail closed rather than touching UIKit from an unexpected thread.
+@_cdecl("BeModAttachOverlayToView")
+public func BeModAttachOverlayToView(_ hostView: UnsafeMutableRawPointer?) {
+    guard let hostView, Thread.isMainThread else {
+        NSLog("[BeMod] UIKit attachment skipped: missing view or non-main thread")
+        return
+    }
+    let view = Unmanaged<UIView>.fromOpaque(hostView).takeUnretainedValue()
+    MainActor.assumeIsolated {
+        _ = BeModHostIntegration.installOverlay(in: view)
+    }
+}
 #endif
