@@ -4,6 +4,9 @@
 #include <dispatch/dispatch.h>
 #include <stdbool.h>
 #include <stdio.h>
+#if defined(__APPLE__)
+#include <os/log.h>
+#endif
 
 /* Version-pinned first attachment seam for Minecraft Bedrock iOS 1.26.71.
  * The class and selector were found in the target binary metadata. We only
@@ -34,7 +37,7 @@ static void bemod_view_did_layout(id self, SEL selector) {
     if (!bemod_is_subclass_of(self, view_controller)) return;
     id (*send_view)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
     id host_view = send_view(self, sel_registerName("view"));
-    if (host_view) BeModAttachOverlayToView((__bridge void *)host_view);
+    if (host_view) BeModAttachOverlayToView((void *)host_view);
 }
 
 static void bemod_install_controller_hook(void) {
