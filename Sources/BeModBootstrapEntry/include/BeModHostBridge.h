@@ -102,7 +102,7 @@ typedef struct BeModHostBridgeV1 {
         uint32_t level,
         const char *utf8_message
     );
-} BeModHostBridgeV1;
+};
 
 /*
  * Validate the table before use. This checks only ABI shape and required
@@ -119,6 +119,76 @@ BeModHostBridgeValidateV1(const BeModHostBridgeV1 *bridge) {
     if (bridge->get_host_info == 0 || bridge->write_diagnostic == 0) {
         return BEMOD_BRIDGE_INVALID_ARGUMENT;
     }
+    if ((bridge->get_game_snapshot == 0) !=
+        ((bridge->subscribe_lifecycle == 0) && (bridge->unsubscribe_lifecycle == 0))) {
+        return BEMOD_BRIDGE_INVALID_ARGUMENT;
+    }
+    if ((bridge->subscribe_lifecycle == 0) !=
+        (bridge->unsubscribe_lifecycle == 0)) {
+        return BEMOD_BRIDGE_INVALID_ARGUMENT;
+    }
+    return BEMOD_BRIDGE_OK;
+}
+
+/*
+ * Fetch and validate copied host metadata. The output is zeroed before calling
+ * the provider so partially written data cannot escape on an error.
+ */
+static inline BeModBridgeResult
+BeModHostBridgeQueryHostInfoV1(
+    const BeModHostBridgeV1 *bridge,
+    BeModHostInfoV1 *out_info
+) {
+    if (out_info == 0) {
+        return BEMOD_BRIDGE_INVALID_ARGUMENT;
+    }
+    BeModBridgeResult validation = BeModHostBridgeValidateV1(bridge);
+    if (validation != BEMOD_BRIDGE_OK) {
+        return validation;
+    }
+
+    *out_info = (BeModHostInfoV1){0};
+    out_info->struct_size = (uint32_t)sizeof(BeModHostInfoV1);
+    BeModBridgeResult result = bridge->get_host_info(bridge->host_context, out_info);
+    if (result != BEMOD_BRIDGE_OK) {
+        *out_info = (BeModHostInfoV1){0};
+        return result;
+    }
+
+    if (out_info->struct_size < (uint32_t)sizeof(BeModHostInfoV1)) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_INVALID_ARGUMENT;
+    }
+    if (out_info->abi_major != BEMOD_HOST_BRIDGE_ABI_MAJOR) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_ABI_MISMATCH;
+    }
+
+    uint32_t i = 0;
+    while (i < BEMOD_HOST_BRIDGE_GAME_BUILD_CAPACITY && out_info->game_build[i] != '\0') {
+        ++i;
+    }
+    if (i == BEMOD_HOST_BRIDGE_GAME_BUILD_CAPACITY) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_INVALID_ARGUMENT;
+    }
+
+    if ((out_info->capabilities & BEMOD_CAP_GAME_SNAPSHOT) != 0 &&
+        bridge->get_game_snapshot == 0) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_NOT_SUPPORTED;
+    }
+    if ((out_info->capabilities & BEMOD_CAP_LIFECYCLE_EVENTS) != 0 &&
+        (bridge->subscribe_lifecycle == 0 || bridge->unsubscribe_lifecycle == 0)) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_NOT_SUPPORTED;
+    }
+    if ((out_info->capabilities & BEMOD_CAP_DIAGNOSTICS) != 0 &&
+        bridge->write_diagnostic == 0) {
+        *out_info = (BeModHostInfoV1){0};
+        return BEMOD_BRIDGE_NOT_SUPPORTED;
+    }
+
     return BEMOD_BRIDGE_OK;
 }
 
