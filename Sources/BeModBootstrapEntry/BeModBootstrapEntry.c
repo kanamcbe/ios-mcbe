@@ -1,11 +1,11 @@
 #include "BeModBootstrapEntry.h"
 #include "BeModHostBridge.h"
 
+#include <stdio.h>
+
 #if defined(__APPLE__)
 #include <os/log.h>
 #include <TargetConditionals.h>
-#else
-#include <stdio.h>
 #endif
 
 static volatile int32_t bemod_image_loaded = 0;
@@ -50,7 +50,7 @@ static BeModBridgeResult bemod_minecraft_write_diagnostic(
     os_log_with_type(OS_LOG_DEFAULT, type, "[BeMod MOD] %{public}s", message);
 #else
     (void)level;
-    (void)fprintf(stderr, "[BeMod MOD] %s\\n", message);
+    (void)fprintf(stderr, "[BeMod MOD] %s\n", message);
 #endif
     return BEMOD_BRIDGE_OK;
 }
@@ -78,7 +78,7 @@ static void bemod_image_constructor(void) {
     BeModInstallMinecraftUIKitHook();
 #endif
 #else
-    (void)fprintf(stderr, "[BeMod] native image constructor executed\\n");
+    (void)fprintf(stderr, "[BeMod] native image constructor executed\n");
 #endif
 }
 
