@@ -9,12 +9,17 @@
 static volatile int32_t bemod_image_loaded = 0;
 static volatile int32_t bemod_initialized = 0;
 
+#if defined(__APPLE__)
+extern void BeModInstallMinecraftUIKitHook(void);
+#endif
+
 __attribute__((constructor))
 static void bemod_image_constructor(void) {
     __atomic_store_n(&bemod_image_loaded, 1, __ATOMIC_RELEASE);
 #if defined(__APPLE__)
     os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_DEFAULT,
                      "[BeMod] native image constructor executed");
+    BeModInstallMinecraftUIKitHook();
 #else
     (void)fprintf(stderr, "[BeMod] native image constructor executed\n");
 #endif
